@@ -228,10 +228,10 @@
         </div>
       </div>
       <!-- 항상 펼쳐진 3열 상세 브리핑 (연우 + 장웅 + 인범) -->
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <!-- 항상 펼쳐진 2열 상세 브리핑 (연우 + 장웅) -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <article id="yeonuBriefingCard" class="bg-white border border-blue-200 rounded-2xl p-4 shadow-sm flex flex-col gap-3 text-xs"></article>
         <article id="jangungBriefingCard" class="bg-white border border-amber-200 rounded-2xl p-4 shadow-sm flex flex-col gap-3 text-xs"></article>
-        <article id="inbeomMainBriefingCard" class="bg-white border border-emerald-200 rounded-2xl p-4 shadow-sm flex flex-col gap-3 text-xs"></article>
       </div>
 
       <!-- 기술적 지표 스트립 (스토캐스틱 / WMA / 피벗 & ATR) -->
@@ -1145,7 +1145,7 @@
       const stopTrig = ep.stopLimitTrigger != null ? ep.stopLimitTrigger : e1Low * 1.004;
       const stopCap = ep.stopLimitCap != null ? ep.stopLimitCap : stopTrig * 1.003;
       const cancelS1 = ep.cancelPrice != null ? ep.cancelPrice : d.pivot.s1;
-
+      // ② 인범 팀장 1·2차 분할 진입 타점 & 스탑 리밋(Stop-Limit) 트리거 자동 계산 (트레이딩룸 렌더링에서 사용)
       document.getElementById("dataSourceText").textContent = `${d.dataSource} · /api/quote 20초 캐시 · 환율 1$ = ${d.fxRate.toLocaleString()}원`;
       document.getElementById("currencyToggleBtn").textContent = state.currency === "USD" ? "🇺🇸 USD ($)" : "🇰🇷 KRW (원)";
       document.getElementById("strategySwingBtn").className = state.strategy === "swing"
@@ -1217,28 +1217,6 @@
           <p>• <strong class="text-amber-900">이평/RS:</strong> ${d.pattern.vcp}</p>
           <p>• <strong class="text-amber-900">캔들:</strong> ${d.pattern.candle}</p>
           <p>• <strong class="text-amber-900">핵심 구간:</strong> ${d.pattern.level}</p>
-        </div>
-      `;
-
-      document.getElementById("inbeomMainBriefingCard").innerHTML = `
-        <div class="flex items-center justify-between border-b border-slate-200 pb-2">
-          <span class="font-black text-emerald-800 text-sm">③ 인범 팀장 · 실전 진입/주문</span>
-          <span class="px-2.5 py-0.5 rounded-full border text-[11px] font-extrabold ${verdictBadgeCls(v.inbeom)}">${v.inbeom}</span>
-        </div>
-        <div class="grid grid-cols-2 gap-1.5">
-          <div class="p-2 rounded-xl bg-emerald-50/70 border border-emerald-200">
-            <div class="text-[10px] font-bold text-emerald-800 mb-0.5">1차 진입 타점 (40%)</div>
-            <div class="font-mono font-extrabold text-slate-900">${fmtMoney(e1Low)} ~ ${fmtMoney(e1High)}</div>
-          </div>
-          <div class="p-2 rounded-xl bg-blue-50/70 border border-blue-200">
-            <div class="text-[10px] font-bold text-[#1E3A8A] mb-0.5">2차 진입 타점 (60%)</div>
-            <div class="font-mono font-extrabold text-slate-900">${fmtMoney(e2Low)} ~ ${fmtMoney(e2High)}</div>
-          </div>
-        </div>
-        <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1 text-slate-700 flex-1">
-          <p>• <strong class="text-emerald-900">권장 주문 (Stop-Limit):</strong> 지지 확인 후 <span class="font-mono font-bold text-[#1E3A8A]">${fmtMoney(stopTrig)}</span> 상향 돌파 시 <span class="font-mono font-bold text-[#1E3A8A]">${fmtMoney(stopCap)}</span> 이하 반등 매수</p>
-          <p>• <strong class="text-rose-800">이탈 취소 기준가:</strong> <span class="font-mono font-bold text-rose-700">S1 ${fmtMoney(cancelS1)}</span> 종가 이탈 시 대기 주문 즉시 취소</p>
-          <p>• <strong class="text-slate-900">청산 가이드:</strong> ${d.riskNote.autoGuide}</p>
         </div>
       `;
 
@@ -1359,14 +1337,49 @@
     function renderTradingTab() {
       const d = state.current;
       const v = d.verdicts[state.strategy];
+      const ep = d.entryPlan || {};
+      const e1Low = ep.entry1Low != null ? ep.entry1Low : Math.max(d.wma.wma20, d.pivot.p);
+      const e1High = ep.entry1High != null ? ep.entry1High : Math.max(e1Low, Math.min(d.price, Math.max(d.pivot.r1, e1Low * 1.006)));
+      const e2Low = ep.entry2Low != null ? ep.entry2Low : Math.min(d.wma.wma10, d.pivot.p);
+      const e2High = ep.entry2High != null ? ep.entry2High : Math.max(d.wma.wma10, d.pivot.p);
+      const stopTrig = ep.stopLimitTrigger != null ? ep.stopLimitTrigger : e1Low * 1.004;
+      const stopCap = ep.stopLimitCap != null ? ep.stopLimitCap : stopTrig * 1.003;
+      const cancelS1 = ep.cancelPrice != null ? ep.cancelPrice : d.pivot.s1;
+
+      const actionGuideBadge = v.inbeom === "진입 적합"
+        ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-300">🚀 지금 분할매수 가능</span>`
+        : v.inbeom === "분할 대기"
+          ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-50 text-amber-900 border border-amber-300">⏳ 눌림목 대기 (Stop-Limit 예약)</span>`
+          : `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-rose-50 text-rose-800 border border-rose-300">🛑 주문 금지 (관망)</span>`;
 
       document.getElementById("inbeomBriefingCard").innerHTML = `
         <div class="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-slate-200">
-          <div class="flex items-center gap-2">
-            <span class="font-black text-emerald-800 text-sm">③ 인범 팀장 · 실전 집행 &amp; 리스크 브리핑</span>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="font-black text-emerald-800 text-sm">③ 인범 팀장 · 실전 집행 &amp; 분할 진입 타점</span>
             <span class="text-xs text-slate-500">${d.ticker} · ${d.name}</span>
           </div>
-          <span class="px-2.5 py-0.5 rounded-full border text-xs font-extrabold ${verdictBadgeCls(v.inbeom)}">${v.inbeom}</span>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            ${actionGuideBadge}
+            <span class="px-2.5 py-0.5 rounded-full border text-xs font-extrabold ${verdictBadgeCls(v.inbeom)}">${v.inbeom}</span>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs mb-3">
+          <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200">
+            <span class="text-[10px] font-bold text-emerald-800 block mb-1">🎯 1차 분할 진입 타점 (40%)</span>
+            <span class="font-mono font-black text-sm text-slate-900">${fmtMoney(e1Low)} ~ ${fmtMoney(e1High)}</span>
+          </div>
+          <div class="p-3 rounded-xl bg-blue-50/70 border border-blue-200">
+            <span class="text-[10px] font-bold text-[#1E3A8A] block mb-1">🎯 2차 분할 진입 타점 (60%)</span>
+            <span class="font-mono font-black text-sm text-slate-900">${fmtMoney(e2Low)} ~ ${fmtMoney(e2High)}</span>
+          </div>
+          <div class="p-3 rounded-xl bg-rose-50/70 border border-rose-200">
+            <span class="text-[10px] font-bold text-rose-800 block mb-1">🛑 지지 이탈 즉시 취소 기준가</span>
+            <span class="font-mono font-black text-sm text-rose-900">S1 ${fmtMoney(cancelS1)} 이탈 시 취소</span>
+          </div>
+        </div>
+        <div class="p-3 rounded-xl bg-amber-50/60 border border-amber-200 text-xs text-slate-800 mb-3">
+          <strong class="text-amber-950">📌 권장 주문 방식 (Stop-Limit 반등 돌파):</strong>
+          지지 확인 후 <span class="font-mono font-black text-[#1E3A8A]">${fmtMoney(stopTrig)}</span> 상향 돌파 시 <span class="font-mono font-black text-[#1E3A8A]">${fmtMoney(stopCap)}</span> 이하 지정가 체결 (이탈 시 미체결 방어)
         </div>
         <div class="grid grid-cols-3 gap-3 text-xs">
           <div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><span class="text-[10px] font-bold text-slate-500 block mb-1">COT 기관 수급</span><span class="text-slate-800">${d.riskNote.cot}</span></div>
