@@ -656,6 +656,12 @@ def _analyze_ticker(raw_ticker: str) -> Dict[str, Any]:
         jangung_reason = f"50WMA({round(wma50, 2)}) 상단이나 단기 이평·스토캐스틱 혼조로 눌림목 분할 대기"
     else:
         jangung_reason = f"50WMA({round(wma50, 2)}) 하회/역배열(10<20<50WMA) 및 RVOL {rvol}x 약세로 진입 보류"
+
+    info_name = resolved_name
+    sector_label = "🇰🇷 국내 증시 · KOSPI/KOSDAQ" if is_kr else "🇺🇸 미국 증시 · US Equity"
+    if ticker_obj is not None:
+        try:
+            info = ticker_obj.info or {}
             if info_name == tk:
                 info_name = info.get("shortName") or info.get("longName") or tk
             if info.get("sector"):
@@ -690,6 +696,11 @@ def _analyze_ticker(raw_ticker: str) -> Dict[str, Any]:
             },
         },
         "jangungReason": jangung_reason,
+        "stoch": {
+            "short": st_short,
+            "mid": st_mid,
+            "long": st_long,
+        },
         "wma": {
             "wma10": round(wma10, dec),
             "wma20": round(wma20, dec),
