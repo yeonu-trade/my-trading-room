@@ -2,6 +2,7 @@ import csv
 import io
 import json
 import os
+import re
 import time
 from datetime import datetime
 from pathlib import Path
@@ -65,6 +66,40 @@ KR_NAME_TO_CODE = {
     "팔란티어": "PLTR",
 }
 
+KR_SEARCH_CACHE: Dict[str, str] = {}
+
+
+def _search_kr_ticker_naver(query: str) -> Optional[str]:
+    """네이버 자동완성 API로 한글 국내 종목명 -> 6자리 종목코드 변환."""
+    key = query.strip().lower()
+    if not key:
+        return None
+    if key in KR_SEARCH_CACHE:
+        return KR_SEARCH_CACHE[key]
+
+    try:
+        resp = requests.get(
+            "https://ac.finance.naver.com/ac",
+            params={"q": query.strip(), "q_enc": "utf-8", "st": "111", "r_format": "json", "r_enc": "utf-8"},
+            headers={"User-Agent": "Mozilla/5.0"},
+            timeout=3,
+        )
+        if resp.status_code == 200:
+            data = resp.json() or {}
+            items = data.get("items") or []
+            for group in items:
+                if not isinstance(group, list):
+                    continue
+                for entry in group:
+                    if isinstance(entry, list) and len(entry) >= 2:
+                        code = str(entry[1]).strip()
+                        if code.isdigit() and len(code) == 6:
+                            KR_SEARCH_CACHE[key] = code
+                            return code
+    except Exception:
+        pass
+    return None
+
 
 def _resolve_ticker(raw_ticker: str) -> str:
     cleaned = (raw_ticker or "").strip()
@@ -74,6 +109,12 @@ def _resolve_ticker(raw_ticker: str) -> str:
     compact = cleaned.replace(" ", "")
     if compact in KR_NAME_TO_CODE:
         return KR_NAME_TO_CODE[compact]
+    if re.fullmatch(r"\d{6}", compact):
+        return compact
+    if re.search(r"[가-힣]", cleaned):
+        found = _search_kr_ticker_naver(cleaned)
+        if found:
+            return found
     return upper
 
 
@@ -130,6 +171,48 @@ def _fetch_naver_kr_supply(code: str) -> Dict[str, str]:
     except Exception:
         pass
     return {"foreignNet": "+320,000주", "instNet": "+145,000주"}
+
+
+def _fetch_naver_kr_history(code: str, count: int = 260) -> Optional[pd.DataFrame]:
+    """yfinance 실패 시 네이버 일별시세 페이지로 KR OHLCV 폴백 구성."""
+    rows: List[Dict[str, float]] = []
+    max_pages = max(1, (count // 10) + 2)
+    headers = {"User-Agent": "Mozilla/5.0", "Referer": f"https://finance.naver.com/item/sise_day.naver?code={code}"}
+    for page in range(1, max_pages + 1):
+        try:
+            resp = requests.get(
+                "https://finance.naver.com/item/sise_day.naver",
+                params={"code": code, "page": page},
+                headers=headers,
+                timeout=3,
+            )
+            if resp.status_code != 200:
+                break
+            tables = pd.read_html(io.StringIO(resp.text))
+            if not tables:
+                break
+            df_page = tables[0].dropna(subset=["날짜", "종가"])
+            if df_page.empty:
+                break
+            for _, r in df_page.iterrows():
+                try:
+                    close_v = float(str(r["종가"]).replace(",", ""))
+                    open_v = float(str(r.get("시가", close_v)).replace(",", ""))
+                    high_v = float(str(r.get("고가", close_v)).replace(",", ""))
+                    low_v = float(str(r.get("저가", close_v)).replace(",", ""))
+                    vol_v = float(str(r.get("거래량", 0)).replace(",", ""))
+                    rows.append({"Open": open_v, "High": high_v, "Low": low_v, "Close": close_v, "Volume": vol_v})
+                except Exception:
+                    continue
+            if len(rows) >= count:
+                break
+        except Exception:
+            break
+    if len(rows) < 5:
+        return None
+    rows = rows[:count]
+    rows.reverse()
+    return pd.DataFrame(rows)
 
 
 def _fetch_fred_series(series_id: str) -> Optional[Dict[str, Any]]:
@@ -275,6 +358,7 @@ def _analyze_ticker(raw_ticker: str) -> Dict[str, Any]:
     tk = _resolve_ticker(raw_ticker)
     is_kr = tk.isdigit() and len(tk) == 6
     yf_symbol = f"{tk}.KS" if is_kr else tk
+    data_source = "Yahoo Finance · 실시간 API"
 
     ticker_obj = yf.Ticker(yf_symbol)
     df = ticker_obj.history(period="1y", interval="1d")
@@ -282,9 +366,13 @@ def _analyze_ticker(raw_ticker: str) -> Dict[str, Any]:
         yf_symbol = f"{tk}.KQ"
         ticker_obj = yf.Ticker(yf_symbol)
         df = ticker_obj.history(period="1y", interval="1d")
+    if (df is None or len(df) < 5) and is_kr:
+        df = _fetch_naver_kr_history(tk, count=260)
+        if df is not None and len(df) >= 5:
+            data_source = "Naver Finance · 실시간 폴백"
 
     if df is None or len(df) < 5:
-        raise HTTPException(status_code=404, detail=f"종목 데이터를 찾을 수 없습니다: {tk}")
+        raise HTTPException(status_code=404, detail=f"종목 데이터를 찾을 수 없습니다: {raw_ticker} ({tk})")
 
     price = float(df["Close"].iloc[-1])
     prev_close = float(df["Close"].iloc[-2]) if len(df) >= 2 else price
@@ -352,7 +440,7 @@ def _analyze_ticker(raw_ticker: str) -> Dict[str, Any]:
         "price": round(price, dec),
         "chgPct": chg_pct,
         "fxRate": fx_rate,
-        "dataSource": "Yahoo Finance · 실시간 API",
+        "dataSource": data_source,
         "verdicts": {
             "swing": {"yeonu": yeonu_v, "jangung": jangung_v, "inbeom": inbeom_v},
             "long": {
