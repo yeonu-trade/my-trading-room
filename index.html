@@ -1222,23 +1222,38 @@
       `;
 
       document.getElementById("stochCard").innerHTML = `
-        <div class="text-xs font-extrabold text-slate-900 mb-2">📊 스토캐스틱 (%K / %D)</div>
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-extrabold text-slate-900">📊 스토캐스틱 (%K / %D)</span>
+          ${d.stoch.short.k > d.stoch.short.d && d.stoch.mid.k > d.stoch.mid.d && d.stoch.long.k > d.stoch.long.d
+            ? `<span class="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-300">🔥 트리플 GC</span>`
+            : d.stoch.short.k < d.stoch.short.d && d.stoch.mid.k < d.stoch.mid.d && d.stoch.long.k < d.stoch.long.d
+              ? `<span class="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-rose-50 text-rose-800 border border-rose-300">⚠️ 트리플 DC</span>`
+              : `<span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-slate-100 text-slate-600 border border-slate-200">혼조</span>`}
+        </div>
         <div class="space-y-2 text-xs">
           ${[
             ["단기 (5-3-3)", d.stoch.short],
             ["중기 (10-6-6)", d.stoch.mid],
             ["장기 (20-12-12)", d.stoch.long]
-          ].map(([label, s]) => `
+          ].map(([label, s]) => {
+            const isGolden = s.k > s.d;
+            return `
             <div>
-              <div class="flex justify-between mb-1">
+              <div class="flex items-center justify-between mb-1">
                 <span class="text-slate-500 font-semibold">${label}</span>
-                <span class="font-mono font-bold text-slate-900">${s.k.toFixed(1)} / ${s.d.toFixed(1)}</span>
+                <div class="flex items-center gap-1.5">
+                  <span class="px-1.5 py-0.2 rounded text-[9px] font-extrabold border ${isGolden ? "bg-emerald-50 text-emerald-800 border-emerald-300" : "bg-rose-50 text-rose-800 border-rose-300"}">
+                    ${isGolden ? "▲ 골든" : "▼ 데드"}
+                  </span>
+                  <span class="font-mono font-bold text-slate-900">${s.k.toFixed(1)} / ${s.d.toFixed(1)}</span>
+                </div>
               </div>
               <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
-                <div class="h-full rounded-full ${s.k >= s.d ? "bg-emerald-600" : "bg-amber-500"}" style="width:${Math.min(100, Math.max(4, s.k))}%"></div>
+                <div class="h-full rounded-full ${isGolden ? "bg-emerald-600" : "bg-rose-500"}" style="width:${Math.min(100, Math.max(4, s.k))}%"></div>
               </div>
             </div>
-          `).join("")}
+          `;
+          }).join("")}
         </div>
       `;
 
