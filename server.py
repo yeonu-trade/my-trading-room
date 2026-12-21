@@ -611,7 +611,7 @@ def get_quote(ticker: str = Query("QLD"), interval: str = Query("15m")):
 
     stoch_short = calc_stochastic(df_calc, 5, 3, 3)
     stoch_mid = calc_stochastic(df_calc, 10, 6, 6)
-    stoch_long = calc_stochastic(df_calc, 20, 12, 12)
+    stoch_long = calc_stochastic(df_calc, 20, 5, 5)
     triple_gc = (
         stoch_short["k"] > stoch_short["d"]
         and stoch_mid["k"] > stoch_mid["d"]
