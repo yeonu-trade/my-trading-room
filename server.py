@@ -94,6 +94,90 @@ KR_NAME_TO_CODE: Dict[str, str] = {
     "에이엠디": "AMD",
     "넷플릭스": "NFLX",
     "코스트코": "COST",
+    "샤크닌자": "SN",
+    "버티브": "VRT",
+    "버티브홀딩스": "VRT",
+    "암": "ARM",
+    "암홀딩스": "ARM",
+    "앱러빈": "APP",
+    "뉴스케일파워": "SMR",
+    "오클로": "OKLO",
+    "아이온큐": "IONQ",
+    "리게티": "RGTI",
+    "리게티컴퓨팅": "RGTI",
+    "로켓랩": "RKLB",
+    "일라이릴리": "LLY",
+    "노보노디스크": "NVO",
+    "코인베이스": "COIN",
+    "스트래티지": "MSTR",
+    "마이크로스트래티지": "MSTR",
+    "브이스트라": "VST",
+    "비스트라": "VST",
+    "콘스텔레이션에너지": "CEG",
+    "이튼": "ETN",
+    "쿼ン타서비스": "PWR",
+    "퀀타서비스": "PWR",
+    "테라다인": "TER",
+    "ASML": "ASML",
+    "에이에스엠엘": "ASML",
+    "TSMC": "TSM",
+    "티에스엠씨": "TSM",
+    "마이크론": "MU",
+    "마이크론테크놀로지": "MU",
+    "퀄컴": "QCOM",
+    "인텔": "INTC",
+    "슈퍼마이크로": "SMCI",
+    "슈퍼마이크로컴퓨터": "SMCI",
+    "아리스트라": "ANET",
+    "아리스타네트웍스": "ANET",
+    "서비스나우": "NOW",
+    "세일즈포스": "CRM",
+    "크라우드스트라이크": "CRWD",
+    "스노우플레이크": "SNOW",
+    "데이터독": "DDOG",
+    "우버": "UBER",
+    "스포티파이": "SPOT",
+    "월마트": "WMT",
+    "버크셔해서웨이": "BRK-B",
+    "JP모건": "JPM",
+    "제이피모건": "JPM",
+    "일론머스크": "TSLA",
+}
+
+KN_NAMES: Dict[str, str] = {
+    "005930": "삼성전자",
+    "000660": "SK하이닉스",
+    "006120": "SK디스커버리",
+    "138040": "메리츠금융지주",
+    "NVDA": "엔비디아",
+    "AVGO": "브로드컴",
+    "MSFT": "마이크로소프트",
+    "PLTR": "팔란티어",
+    "AAPL": "애플",
+    "TSLA": "테슬라",
+    "AMZN": "아마존",
+    "GOOGL": "알파벳",
+    "META": "메타",
+    "AMD": "AMD",
+    "NFLX": "넷플릭스",
+    "COST": "코스트코",
+    "SN": "샤크닌자",
+    "VRT": "버티브 홀딩스",
+    "ARM": "ARM 홀딩스",
+    "APP": "앱러빈",
+    "SMR": "뉴스케일 파워",
+    "OKLO": "오클로",
+    "IONQ": "아이온큐",
+    "RKLB": "로켓랩",
+    "LLY": "일라이 릴리",
+    "COIN": "코인베이스",
+    "MSTR": "스트래티지",
+    "VST": "비스트라",
+    "CEG": "콘스텔레이션 에너지",
+    "TSM": "TSMC",
+    "MU": "마이크론",
+    "SMCI": "슈퍼마이크로",
+    "ANET": "아리스타 네트웍스",
 }
 
 KN_NAMES: Dict[str, str] = {
@@ -215,6 +299,9 @@ def _search_us_ticker_yahoo(query: str) -> Optional[Dict[str, str]]:
                 tr_data = tr.json()
                 en_name = "".join(part[0] for part in (tr_data[0] or []) if part and part[0]).strip()
                 if en_name:
+                    compact_en = en_name.replace(" ", "")
+                    if compact_en.lower() != en_name.lower():
+                        search_terms.insert(0, compact_en)
                     search_terms.insert(0, en_name)
         except Exception:
             pass
@@ -563,12 +650,12 @@ def _analyze_ticker(raw_ticker: str) -> Dict[str, Any]:
     jangung_v = "통과" if (aligned and triple_gc) else ("주의" if price >= wma50 else "보류")
     yeonu_v = "통과" if (rvol >= 0.85 and price >= wma150) else "주의"
     inbeom_v = "진입 적합" if (jangung_v == "통과" and price >= p) else ("분할 대기" if price >= s1 else "관망")
-
-    info_name = resolved_name or KN_NAMES.get(tk, tk)
-    sector_label = "🇰🇷 국내 주도주" if is_kr else "🇺🇸 미국 성장/우량주"
-    if ticker_obj is not None:
-        try:
-            info = ticker_obj.info or {}
+    if jangung_v == "통과":
+        jangung_reason = f"10·20·50WMA 정배열 및 중심선({round(p, 2)}) 안착 · 매수압력 {buy_pressure}% 우세"
+    elif jangung_v == "주의":
+        jangung_reason = f"50WMA({round(wma50, 2)}) 상단이나 단기 이평·스토캐스틱 혼조로 눌림목 분할 대기"
+    else:
+        jangung_reason = f"50WMA({round(wma50, 2)}) 하회/역배열(10<20<50WMA) 및 RVOL {rvol}x 약세로 진입 보류"
             if info_name == tk:
                 info_name = info.get("shortName") or info.get("longName") or tk
             if info.get("sector"):
@@ -602,7 +689,7 @@ def _analyze_ticker(raw_ticker: str) -> Dict[str, Any]:
                 "inbeom": "진입 적합" if price >= wma50 else "분할 대기",
             },
         },
-        "stoch": {"short": st_short, "mid": st_mid, "long": st_long},
+        "jangungReason": jangung_reason,
         "wma": {
             "wma10": round(wma10, dec),
             "wma20": round(wma20, dec),
