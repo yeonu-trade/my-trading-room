@@ -779,6 +779,26 @@
       return `${dateObj.getMonth() + 1}월 ${dateObj.getDate()}일 ${period} ${dispH}시 ${m}분`;
     }
 
+    function buildUpcomingEventsLocal(today = new Date()) {
+      const wdNames = ["일", "월", "화", "수", "목", "금", "토"];
+      const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+      const wd = today.getDay();
+      let toThu = (4 - wd + 7) % 7;
+      if (toThu === 0 && today.getHours() >= 23) toThu = 7;
+      let toFri = (5 - wd + 7) % 7;
+      if (toFri === 0 && today.getHours() >= 23) toFri = 7;
+      let toWed = (3 - wd + 7) % 7;
+      if (toWed <= 1) toWed += 7;
+      const thu = addDays(today, toThu);
+      const fri = addDays(today, toFri);
+      const wed = addDays(today, toWed);
+      return [
+        `• ${thu.getMonth() + 1}월 ${thu.getDate()}일(${wdNames[thu.getDay()]}) 밤 10:30 — 미 주간 신규실업수당 청구건수`,
+        `• ${fri.getMonth() + 1}월 ${fri.getDate()}일(${wdNames[fri.getDay()]}) 밤 10:30 — 미 근원 PCE 물가·소비지표`,
+        `• ${wed.getMonth() + 1}월 ${wed.getDate()}일(${wdNames[wed.getDay()]}) 새벽 04:00 — 미 연준(Fed) 주요 위원 발언 및 베이지북`
+      ].join("\n");
+    }
+
     const SAMPLE_MACRO = {
       updatedAt: formatKoreanNow(),
       calendarDate: (() => {
@@ -801,7 +821,7 @@
         { name: "신용 스프레드", status: "도움 쪽", source: "ICE BofA HY", desc: "HY OAS 3.12%" },
         { name: "유가", status: "도움 쪽", source: "NYMEX WTI", desc: "WTI $69.8" }
       ],
-      nextEvent: "미 PCE 물가지수 · 주간 신규실업수당 청구건수 및 주요 빅테크 실적 발표 대기",
+      nextEvent: buildUpcomingEventsLocal(),
       newsOneLine: "미 연준 위원들의 완만한 금리 경로 시사 속에 반도체·AI 대형주가 지수 하단을 지지했습니다.",
       mustKnowNews: [
         "미 10년물 국채금리(4.28%) 진정세로 성장주와 AI 밸류체인 전반에 매수세가 유입되고 있습니다.",
@@ -1618,9 +1638,9 @@
           </div>
 
           <div class="p-5 rounded-2xl bg-white border border-stone-200 flex flex-col justify-between gap-4">
-            <div class="space-y-1.5">
+            <div class="space-y-2">
               <div class="text-xs font-black text-[#1B3664] tracking-wider uppercase">🗓️ 다음 주요 일정</div>
-              <p class="text-sm font-bold text-slate-800 leading-relaxed break-keep">${m.nextEvent}</p>
+              <div class="text-sm font-bold text-slate-800 leading-relaxed whitespace-pre-line break-keep">${/\d+월\s*\d+일/.test(String(m.nextEvent || "")) ? m.nextEvent : buildUpcomingEventsLocal()}</div>
             </div>
             <div class="pt-3 border-t border-stone-200 space-y-1.5">
               <div class="text-xs font-black text-rose-800 tracking-wider uppercase">📰 주요 뉴스 1줄</div>
