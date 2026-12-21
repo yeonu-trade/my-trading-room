@@ -1592,9 +1592,15 @@
       };
 
       bodyEl.innerHTML = `
-        <div class="p-5 sm:p-6 rounded-2xl bg-amber-50/75 border border-amber-200 space-y-2">
-          <div class="text-[13px] font-black tracking-wider text-amber-900 uppercase">📌 오늘의 시장 한 줄 요약</div>
-          <p class="text-[15px] sm:text-base font-extrabold text-slate-900 leading-relaxed break-keep">${m.oneLineSummary}</p>
+        <div class="p-5 sm:p-6 rounded-2xl bg-amber-50/75 border border-amber-200 space-y-4">
+          <div class="space-y-1.5">
+            <div class="text-[13px] font-black tracking-wider text-amber-900 uppercase">📌 오늘의 시장 한 줄 요약</div>
+            <p class="text-[15px] sm:text-base font-extrabold text-slate-900 leading-relaxed break-keep">${m.oneLineSummary}</p>
+          </div>
+          <div class="pt-3.5 border-t border-amber-200/80 space-y-1.5">
+            <div class="text-[13px] font-black text-rose-800 tracking-wider uppercase">📰 주요 뉴스 1줄</div>
+            <p class="text-[15px] sm:text-base font-extrabold text-slate-900 leading-relaxed break-keep">${m.newsOneLine}</p>
+          </div>
         </div>
 
         <div class="space-y-3">
@@ -1621,43 +1627,38 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <div class="p-5 rounded-2xl bg-white border border-stone-200 space-y-3.5">
-            <div class="flex items-center justify-between gap-2">
-              <div class="text-[13px] font-black text-slate-600 tracking-wider uppercase">🌤️ 시장 분위기 4대 축</div>
-              ${m.historySamples ? `<span class="text-xs font-bold text-slate-400">누적 학습 ${m.historySamples}회</span>` : ""}
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              ${m.mood.map((md) => {
-                const fb = moodSourceFallback[md.name] || { source: "거시 지표", detail: "" };
-                const srcLabel = md.source || fb.source;
-                const detailTxt = md.detail || fb.detail;
-                const cleanStatus = normalizeMoodStatus(md.status);
-                return `
-                  <div class="p-3.5 rounded-xl bg-stone-50 border border-stone-200 space-y-1.5">
+        <div class="p-5 rounded-2xl bg-white border border-stone-200 space-y-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-[13px] font-black text-slate-600 tracking-wider uppercase">🌤️ 시장 분위기 4대 축</div>
+            ${m.historySamples ? `<span class="text-xs font-bold text-slate-400">누적 학습 ${m.historySamples}회</span>` : ""}
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            ${m.mood.map((md) => {
+              const fb = moodSourceFallback[md.name] || { source: "거시 지표", detail: "" };
+              const srcLabel = md.source || fb.source;
+              const detailTxt = md.detail || fb.detail;
+              const cleanStatus = normalizeMoodStatus(md.status);
+              return `
+                <div class="p-4 rounded-xl bg-stone-50 border border-stone-200 space-y-2 flex flex-col justify-between">
+                  <div class="space-y-1.5">
                     <div class="flex items-center justify-between gap-2">
                       <div class="flex items-center gap-1.5 flex-wrap">
-                        <span class="text-[13px] font-black text-slate-900">${md.name}</span>
+                        <span class="text-sm font-black text-slate-900">${md.name}</span>
                         <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-200/80 text-slate-700">${srcLabel}</span>
                       </div>
                       <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold border whitespace-nowrap ${moodPillCls(cleanStatus)}">${cleanStatus}</span>
                     </div>
                     <div class="text-[13px] font-extrabold text-[#1B3664]">${md.desc}</div>
-                    ${detailTxt ? `<p class="text-xs text-slate-600 leading-relaxed break-keep">${detailTxt}</p>` : ""}
-                  </div>`;
-              }).join("")}
-            </div>
+                  </div>
+                  ${detailTxt ? `<p class="text-[13px] text-slate-700 leading-relaxed break-keep pt-1 border-t border-stone-200/70">${detailTxt}</p>` : ""}
+                </div>`;
+            }).join("")}
           </div>
-          <div class="p-5 rounded-2xl bg-white border border-stone-200 flex flex-col justify-between gap-4">
-            <div class="space-y-2">
-              <div class="text-[13px] font-black text-[#1B3664] tracking-wider uppercase">🗓️ 다음 주요 일정</div>
-              <div class="text-sm font-bold text-slate-800 leading-relaxed whitespace-pre-line break-keep">${/\d+월\s*\d+일/.test(String(m.nextEvent || "")) ? m.nextEvent : buildUpcomingEventsLocal()}</div>
-            </div>
-            <div class="pt-3 border-t border-stone-200 space-y-1.5">
-              <div class="text-[13px] font-black text-rose-800 tracking-wider uppercase">📰 주요 뉴스 1줄</div>
-              <p class="text-sm font-bold text-slate-900 leading-relaxed break-keep">${m.newsOneLine}</p>
-            </div>
-          </div>
+        </div>
+
+        <div class="p-5 rounded-2xl bg-white border border-stone-200 space-y-2.5">
+          <div class="text-[13px] font-black text-[#1B3664] tracking-wider uppercase">🗓️ 다음 주요 일정</div>
+          <div class="text-sm font-bold text-slate-800 leading-relaxed whitespace-pre-line break-keep">${/\d+월\s*\d+일/.test(String(m.nextEvent || "")) ? m.nextEvent : buildUpcomingEventsLocal()}</div>
         </div>
 
         <div class="p-5 rounded-2xl bg-white border border-stone-200 space-y-3.5 pt-4 border-t border-dashed border-stone-300">

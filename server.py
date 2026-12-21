@@ -468,7 +468,13 @@ def _fetch_cnn_fear_and_greed() -> Dict[str, Any]:
 
 
 def _fetch_fred_series(series_id: str, lookback_steps: int = 22) -> Optional[Dict[str, Any]]:
-    """FRED에서 최신값, 직전값, 약 1개월(lookback_steps) 전 값을 함께 조회합니다."""
+    """FRED에서 최근 90일 치만 가볍게 조회해 최신값, 직전값, 약 1개월(lookback_steps) 전 값을 반환합니다."""
+    from datetime import timedelta
+    start_date = (datetime.now() - timedelta(days=95)).strftime("%Y-%m-%d")
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+        "Accept": "text/csv,text/plain,*/*",
+    }
     api_key = os.getenv("FRED_API_KEY", "").strip()
     if api_key:
         try:
@@ -481,7 +487,8 @@ def _fetch_fred_series(series_id: str, lookback_steps: int = 22) -> Optional[Dic
                     "sort_order": "desc",
                     "limit": max(30, lookback_steps + 5),
                 },
-                timeout=4,
+                headers=headers,
+                timeout=6,
             )
             if resp.status_code == 200:
                 obs = (resp.json() or {}).get("observations") or []
@@ -503,8 +510,8 @@ def _fetch_fred_series(series_id: str, lookback_steps: int = 22) -> Optional[Dic
         except Exception:
             pass
     try:
-        csv_url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}"
-        resp = requests.get(csv_url, headers={"User-Agent": "Mozilla/5.0"}, timeout=4)
+        csv_url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}&cosd={start_date}"
+        resp = requests.get(csv_url, headers=headers, timeout=6)
         if resp.status_code == 200 and "," in resp.text:
             rows = []
             reader = csv.reader(io.StringIO(resp.text))
@@ -534,27 +541,37 @@ def _fetch_fred_series(series_id: str, lookback_steps: int = 22) -> Optional[Dic
     return None
 
 
+def _load_last_valid_fred_snapshot() -> Dict[str, Any]:
+    """일시적 네트워크 지연 시 macro_history.jsonl에서 마지막 유효 FRED 수치를 복원합니다."""
+    if not MACRO_HISTORY_PATH.exists():
+        return {}
+    try:
+        with open(MACRO_HISTORY_PATH, "r", encoding="utf-8") as f:
+            lines = [ln.strip() for ln in f if ln.strip()]
+        for ln in reversed(lines):
+            rec = json.loads(ln)
+            if rec.get("hy_oas") is not None or rec.get("wresbal_t") is not None:
+                return rec
+    except Exception:
+        pass
+    return {}
+
+
 def _record_and_rank_macro_history(snapshot: Dict[str, Any]) -> Dict[str, Any]:
+    """매크로 스냅샷을 macro_history.jsonl에 누적 저장하고 과거 대비 백분위를 계산합니다."""
     records: List[Dict[str, Any]] = []
-    if MACRO_HISTORY_PATH.exists():
-        try:
+    try:
+        if MACRO_HISTORY_PATH.exists():
             with open(MACRO_HISTORY_PATH, "r", encoding="utf-8") as f:
-                for line in f:
-                    if line.strip():
-                        records.append(json.loads(line))
-        except Exception:
-            records = []
-    now_ts = time.time()
-    last_ts = records[-1].get("ts", 0) if records else 0
-    if now_ts - last_ts >= 2700:
-        records.append({"ts": now_ts, **snapshot})
-        records = records[-365:]
-        try:
-            with open(MACRO_HISTORY_PATH, "w", encoding="utf-8") as f:
-                for r in records:
-                    f.write(json.dumps(r, ensure_ascii=False) + "\n")
-        except Exception:
-            pass
+                for ln in f:
+                    if ln.strip():
+                        records.append(json.loads(ln))
+        entry = {"ts": datetime.now().isoformat(), **snapshot}
+        records.append(entry)
+        with open(MACRO_HISTORY_PATH, "a", encoding="utf-8") as f:
+            f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    except Exception:
+        pass
     stats: Dict[str, Any] = {"samples": len(records)}
     if len(records) >= 3:
         hy_vals = [r["hy_oas"] for r in records if r.get("hy_oas") is not None]
@@ -878,30 +895,39 @@ def _build_macro_payload() -> Dict[str, Any]:
     fred_rrp = _fetch_fred_series("RRPONTSYD", lookback_steps=22)
     fred_tga = _fetch_fred_series("WTREGEN", lookback_steps=4)
     fred_hy = _fetch_fred_series("BAMLH0A0HYM2", lookback_steps=22)
+    last_snap = _load_last_valid_fred_snapshot()
 
-    res_t = round(fred_res["val"] / 1_000_000.0, 2) if fred_res else None
-    rrp_b = round(fred_rrp["val"], 1) if fred_rrp else None
-    tga_b = round(fred_tga["val"] / 1_000.0, 1) if fred_tga else None
-    hy_oas = round(fred_hy["val"], 2) if fred_hy else None
-    hy_1d_bp = int(round((fred_hy["chg"]) * 100)) if fred_hy else 0
-    hy_1m_bp = int(round((fred_hy["chg_1m"]) * 100)) if fred_hy else 0
+    res_t = round(fred_res["val"] / 1_000_000.0, 2) if fred_res else last_snap.get("wresbal_t")
+    rrp_b = round(fred_rrp["val"], 1) if fred_rrp else last_snap.get("rrp_b")
+    tga_b = round(fred_tga["val"] / 1_000.0, 1) if fred_tga else last_snap.get("tga_b")
+    hy_oas = round(fred_hy["val"], 2) if fred_hy else last_snap.get("hy_oas")
+    hy_1d_bp = int(round((fred_hy["chg"]) * 100)) if fred_hy else last_snap.get("hy_1d_bp", 0)
+    hy_1m_bp = int(round((fred_hy["chg_1m"]) * 100)) if fred_hy else last_snap.get("hy_1m_bp", 0)
 
-    hist_stats = _record_and_rank_macro_history({"hy_oas": hy_oas, "wresbal_t": res_t, "rrp_b": rrp_b, "tga_b": tga_b, "us10y": y10_v["val"]})
+    hist_stats = _record_and_rank_macro_history({
+        "hy_oas": hy_oas,
+        "hy_1d_bp": hy_1d_bp,
+        "hy_1m_bp": hy_1m_bp,
+        "wresbal_t": res_t,
+        "rrp_b": rrp_b,
+        "tga_b": tga_b,
+        "us10y": y10_v["val"],
+    })
 
     # 1) 유동성 판정 (도움 / 보통 / 부담) 및 쉬운 풀이
     if res_t is not None and rrp_b is not None and tga_b is not None:
         net_liq_t = round(res_t - (rrp_b / 1000.0) - (tga_b / 1000.0), 2)
-        res_chg_b = round((fred_res["chg"]) / 1000.0, 1)
-        if res_t < 2.85:
-            liq_state = "부담"
-            liq_detail = f"지급준비금({res_t:.2f}조$)이 경계 구간 아래로 내려가 단기 자금시장 긴축 압력이 커졌습니다."
-        elif res_t >= 3.20 and res_chg_b >= 0:
+        res_chg_b = round((fred_res["chg"]) / 1000.0, 1) if fred_res else 0.0
+        liq_desc = f"순유동성 {net_liq_t:.2f}조$ · 지준 {res_t:.2f}조$ · TGA {tga_b:.0f}B"
+        if res_t >= 3.25 and res_chg_b >= 0:
             liq_state = "도움"
-            liq_detail = f"순유동성({net_liq_t:.2f}조$)과 지급준비금이 넉넉하게 유지되어 위험자산에 우호적입니다."
+            liq_detail = f"순유동성이 확장되고 지급준비금({res_t:.2f}조$)이 충분해 위험자산 수급에 우호적입니다."
+        elif res_t < 2.95 or net_liq_t < 2.00:
+            liq_state = "부담"
+            liq_detail = f"지급준비금({res_t:.2f}조$)이 경계선 부근으로 내려와 시중 달러 유동성 여력이 빡빡합니다."
         else:
             liq_state = "보통"
-            liq_detail = f"순유동성({net_liq_t:.2f}조$)이 보합이고 지급준비금({res_t:.2f}조$)이 경계 수준 위에 있어 급한 긴축 신호는 아닙니다."
-        liq_desc = f"순유동성 {net_liq_t:.2f}조$ · 지준 {res_t:.2f}조$ · TGA {tga_b:.0f}B"
+            liq_detail = f"순유동성이 보합({res_chg_b:+.1f}B)이고 지급준비금({res_t:.2f}조$)이 경계 수준 위에 있어 급한 긴축 신호는 아닙니다."
     else:
         liq_state = "보통"
         liq_desc = "연준 3대 유동성 지표 집계 중"
@@ -918,10 +944,10 @@ def _build_macro_payload() -> Dict[str, Any]:
         rate_state = "보통"
         rate_detail = f"미 10년물 금리({y10_v['val']:.2f}%)가 중립 박스권에서 움직이며 방향성을 탐색 중입니다."
 
-    # 3) 신용 스프레드 판정 (절대수준 + 1개월 전 대비 bp 확대 여부 동시 반영)
+    # 3) 신용 스프레드 판정 (절대수준 + 전일·1개월 전 대비 bp 변화폭 정밀 반영)
     hy_chg = quotes.get("hyg", {"chg": 0.0})["chg"]
     if hy_oas is not None:
-        if hy_oas >= 4.40 or hy_1m_bp >= 35:
+        if hy_oas >= 4.20 or hy_1m_bp >= 25:
             credit_state = "부담"
             if hy_1d_bp < 0 and hy_1m_bp > 0:
                 credit_detail = f"전일보다는 {abs(hy_1d_bp)}bp 소폭 줄었지만 한 달 전보다 {hy_1m_bp}bp 넓어 신용 부담이 남아 있습니다."
@@ -929,15 +955,20 @@ def _build_macro_payload() -> Dict[str, Any]:
                 credit_detail = f"하이일드 가산금리가 한 달 전보다 {hy_1m_bp}bp 확대되어 회사채 신용 부담이 커졌습니다."
             else:
                 credit_detail = f"하이일드 스프레드({hy_oas:.2f}%)가 경계 구간에 위치해 보수적 접근이 필요합니다."
-        elif hy_oas <= 3.40 and hy_1m_bp <= 10:
+        elif hy_oas <= 3.50 and hy_1m_bp <= -10:
             credit_state = "도움"
-            credit_detail = f"하이일드 스프레드({hy_oas:.2f}%)가 한 달 전보다 안정({hy_1m_bp:+d}bp)되어 기업 자금 조달이 원활합니다."
+            credit_detail = f"하이일드 스프레드({hy_oas:.2f}%)가 한 달 전보다 {abs(hy_1m_bp)}bp 축소되어 기업 자금 조달이 원활합니다."
         else:
             credit_state = "보통"
-            credit_detail = f"하이일드 스프레드({hy_oas:.2f}%, 1개월 {hy_1m_bp:+d}bp)가 평년 수준의 중립 흐름을 보이고 있습니다."
+            if hy_1m_bp > 0:
+                credit_detail = f"하이일드 스프레드({hy_oas:.2f}%)가 한 달 전보다 {hy_1m_bp}bp 소폭 넓어져 큰 경색은 아니나 관찰이 필요합니다."
+            elif hy_1m_bp < 0:
+                credit_detail = f"하이일드 스프레드({hy_oas:.2f}%)가 한 달 전보다 {abs(hy_1m_bp)}bp 축소되며 안정적인 흐름을 유지하고 있습니다."
+            else:
+                credit_detail = f"하이일드 스프레드({hy_oas:.2f}%)가 한 달 전과 같은 보합 수준에서 안정적으로 움직이고 있습니다."
         credit_desc = f"HY OAS {hy_oas:.2f}% (1개월 {hy_1m_bp:+d}bp)"
     else:
-        credit_state = "도움" if hy_chg >= 0 else "부담"
+        credit_state = "보통"
         credit_desc = f"HYG 회사채 {hy_chg:+.2f}%"
         credit_detail = "하이일드 회사채 가산금리로 기업 신용 경색 위험을 진단합니다."
 
