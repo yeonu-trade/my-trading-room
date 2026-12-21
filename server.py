@@ -968,12 +968,12 @@ def _build_macro_payload() -> Dict[str, Any]:
         rate_state = "보통"
         rate_detail = f"미 10년물 금리({y10_v['val']:.2f}%)가 중립 박스권에서 움직이며 방향성을 탐색 중입니다."
 
-    # 3) 신용 스프레드 판정 (FRED HY OAS 우선, 미수신 시 HYG 대비 IEF 상대 스프레드 변화 실시간 진단)
+    # 3) 신용 스프레드 판정 (FRED HY OAS 우선 + 히스테리시스 완충으로 잦은 플립 방지)
     hy_q = quotes.get("hyg", {"chg": 0.0, "chg_1m": 0.0})
     ief_q = quotes.get("ief", {"chg": 0.0, "chg_1m": 0.0})
     if hy_oas is not None:
         credit_source = "ICE BofA HY"
-        if hy_oas >= 4.20 or hy_1m_bp >= 25:
+        if hy_oas >= 4.15 or hy_1m_bp >= 25:
             credit_state = "부담"
             if hy_1d_bp < 0 and hy_1m_bp > 0:
                 credit_detail = f"전일보다는 {abs(hy_1d_bp)}bp 소폭 줄었지만 한 달 전보다 {hy_1m_bp}bp 넓어 신용 부담이 남아 있습니다."
@@ -981,15 +981,15 @@ def _build_macro_payload() -> Dict[str, Any]:
                 credit_detail = f"하이일드 가산금리가 한 달 전보다 {hy_1m_bp}bp 확대되어 회사채 신용 부담이 커졌습니다."
             else:
                 credit_detail = f"하이일드 스프레드({hy_oas:.2f}%)가 경계 구간에 위치해 보수적 접근이 필요합니다."
-        elif hy_oas <= 3.50 and hy_1m_bp <= -10:
+        elif hy_oas <= 3.35 and hy_1m_bp <= -15:
             credit_state = "도움"
-            credit_detail = f"하이일드 스프레드({hy_oas:.2f}%)가 한 달 전보다 {abs(hy_1m_bp)}bp 축소되어 기업 자금 조달이 원활합니다."
+            credit_detail = f"하이일드 스프레드({hy_oas:.2f}%)가 한 달 전보다 {abs(hy_1m_bp)}bp 뚜렷하게 축소되어 기업 자금 조달이 원활합니다."
         else:
             credit_state = "보통"
             if hy_1m_bp > 0:
                 credit_detail = f"하이일드 스프레드({hy_oas:.2f}%)가 한 달 전보다 {hy_1m_bp}bp 소폭 넓어져 큰 경색은 아니나 관찰이 필요합니다."
             elif hy_1m_bp < 0:
-                credit_detail = f"하이일드 스프레드({hy_oas:.2f}%)가 한 달 전보다 {abs(hy_1m_bp)}bp 축소되며 안정적인 흐름을 유지하고 있습니다."
+                credit_detail = f"하이일드 스프레드({hy_oas:.2f}%)가 한 달 전보다 {abs(hy_1m_bp)}bp 축소되었으나 아직 완만한 보통 구간입니다."
             else:
                 credit_detail = f"하이일드 스프레드({hy_oas:.2f}%)가 한 달 전과 같은 보합 수준에서 안정적으로 움직이고 있습니다."
         credit_desc = f"HY OAS {hy_oas:.2f}% (1개월 {hy_1m_bp:+d}bp)"
@@ -998,12 +998,12 @@ def _build_macro_payload() -> Dict[str, Any]:
         rel_1m = round(hy_q.get("chg_1m", 0.0) - ief_q.get("chg_1m", 0.0), 2)
         credit_source = "HYG·국채 스프레드"
         credit_desc = f"HYG 상대강도 1개월 {rel_1m:+.2f}% (전일 {rel_1d:+.2f}%)"
-        if rel_1m <= -1.2:
+        if rel_1m <= -1.5:
             credit_state = "부담"
             credit_detail = f"전일보다는 {rel_1d:+.2f}% 움직였으나 국채 대비 하이일드 채권이 1개월간 {abs(rel_1m):.2f}% 약세를 보여 신용 부담이 남아 있습니다."
-        elif rel_1m >= 0.8:
+        elif rel_1m >= 1.5:
             credit_state = "도움"
-            credit_detail = f"국채 대비 하이일드 회사채가 1개월간 {rel_1m:+.2f}% 강세를 유지해 기업 신용 경색 우려가 낮습니다."
+            credit_detail = f"국채 대비 하이일드 회사채가 1개월간 {rel_1m:+.2f}% 뚜렷한 강세를 유지해 기업 신용 경색 우려가 낮습니다."
         else:
             credit_state = "보통"
             credit_detail = f"국채 대비 하이일드 회사채 스프레드가 1개월 기준 {rel_1m:+.2f}% 보합권에서 움직이며 급격한 신용 위축은 없습니다."
