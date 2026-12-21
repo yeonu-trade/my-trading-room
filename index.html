@@ -534,7 +534,7 @@
         pivot: { r2: 146.90, r1: 144.30, p: 141.20, s1: 138.60, s2: 135.50 },
         atr: 4.35,
         supply: { rvol: 1.48, buyPressure: 64.5, signal: "강한 돌파 수급 유입", naver: null },
-        fundamental: { sector: "🇺🇸 AI 반도체 · GPU", shortFloat: "RVOL 1.48x · 매수 64.5%", opinion: "Strong Buy · 목표 $175" },
+        fundamental: { sector: "🇺🇸 AI 반도체 · GPU", epsGrowth: "EPS +103% · 매출 +94%", cashFlow: "FCF +$60.8B · 부채비율 0.17", shortFloat: "RVOL 1.48x · 매수 64.5%", opinion: "Strong Buy · 목표 $175" },
         newsSummary: [
           "차세대 Blackwell 아키텍처 데이터센터 출하 본격화 및 하이퍼스케일러 CAPEX 확대",
           "SOXX 대비 20일 상대강도(RS) +6.8% 우위 · 50/150 WMA 정배열 유지",
@@ -816,10 +816,10 @@
         { id: "btc", label: "비트코인 (BTC)", value: "$96,420", chg: 1.45 }
       ],
       mood: [
-        { name: "유동성", status: "보통", source: "연준 H.4.1", desc: "순유동성 2.29조$ · 지준 3.21조$ · TGA 780B", detail: "순유동성이 보합이고 지급준비금이 경계 수준 위에 있어 급한 긴축 신호는 아닙니다." },
+        { name: "유동성", status: "보통", source: "연준 H.4.1", desc: "순유동성 2.15조$ · 지준 3.00조$ · TGA 850B", detail: "순유동성이 보합(+3.4B)이고 지급준비금(3.00조$)이 경계 수준 위에 있어 급한 긴축 신호는 아닙니다." },
         { name: "금리", status: "보통", source: "미 국채 10Y", desc: "미 10년물 4.28%", detail: "미 10년물 금리가 중립 박스권에서 움직이며 방향성을 탐색 중입니다." },
         { name: "신용 스프레드", status: "부담", source: "ICE BofA HY", desc: "HY OAS 3.71% (1개월 +37bp)", detail: "전일보다는 18bp 소폭 줄었지만 한 달 전보다 37bp 넓어 신용 부담이 남아 있습니다." },
-        { name: "유가", status: "도움", source: "NYMEX WTI", desc: "WTI $69.8", detail: "WTI 유가가 안정권에 머물러 인플레이션 자극 우려가 낮습니다." }
+        { name: "유가", status: "보통", source: "NYMEX WTI", desc: "WTI $80.7", detail: "WTI 유가($80.7)가 $80 안팎의 중립 상단에서 움직이며 인플레이션 자극 여부를 주시하는 구간입니다." }
       ],
       nextEvent: buildUpcomingEventsLocal(),
       newsOneLine: "미 연준 위원들의 완만한 금리 경로 시사 속에 반도체·AI 대형주가 지수 하단을 지지했습니다.",
@@ -1367,32 +1367,37 @@
 
       document.getElementById("yeonuBriefingCard").innerHTML = `
         <div class="flex items-center justify-between border-b border-slate-200 pb-2">
-          <span class="font-black text-[#1B3664] text-[15px]">① 연우 팀장 · 펀더멘털</span>
+          <div class="flex items-center gap-2">
+            <span class="font-black text-[#1B3664] text-[15px]">① 연우 팀장 · 기업 기초체력 (펀더멘털)</span>
+            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600">${d.fundamental.source || (isKr ? "네이버금융" : "TradingView")}</span>
+          </div>
           <span class="px-2.5 py-0.5 rounded-full border text-xs font-extrabold ${verdictBadgeCls(v.yeonu)}">${v.yeonu}</span>
         </div>
         <div class="grid grid-cols-3 gap-2">
           <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-            <div class="text-[11px] font-bold text-slate-500 mb-0.5">섹터</div>
-            <div class="font-extrabold text-slate-900 truncate">${d.fundamental.sector}</div>
+            <div class="text-[11px] font-bold text-slate-500 mb-0.5">이익 성장 (EPS · 매출)</div>
+            <div class="font-extrabold text-slate-900 truncate">${d.fundamental.epsGrowth || d.fundamental.sector}</div>
           </div>
           <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-            <div class="text-[11px] font-bold text-slate-500 mb-0.5">수급 / 공매도</div>
-            <div class="font-extrabold text-slate-900 truncate">${d.fundamental.shortFloat}</div>
+            <div class="text-[11px] font-bold text-slate-500 mb-0.5">현금흐름 · 재무체력</div>
+            <div class="font-extrabold text-slate-900 truncate">${d.fundamental.cashFlow || "영업현금흐름 흑자 · 재무 안정"}</div>
           </div>
           <div class="p-2.5 rounded-xl bg-[#1B3664]/8 border border-[#1B3664]/20">
-            <div class="text-[11px] font-bold text-[#1B3664] mb-0.5">투자의견 / 목표가</div>
+            <div class="text-[11px] font-bold text-[#1B3664] mb-0.5">월가 평가 / 목표가</div>
             <div class="font-extrabold text-[#1B3664] truncate">${d.fundamental.opinion}</div>
           </div>
         </div>
-        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5 flex-1">
-          <div class="text-[11px] font-bold text-slate-500 mb-1">핵심 뉴스 · 리서치 요약</div>
-          ${d.newsSummary.map((line) => `<p class="text-slate-700 leading-relaxed">• ${line}</p>`).join("")}
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2 flex-1">
+          <div class="text-[11px] font-bold text-slate-500">핵심 3줄 요약</div>
+          <p class="text-slate-800 leading-relaxed break-keep">• <strong class="text-[#1B3664]">성장 이유:</strong> ${d.newsSummary[0] || "실적과 업황 모멘텀이 양호합니다."}</p>
+          <p class="text-slate-800 leading-relaxed break-keep">• <strong class="text-[#1B3664]">이익 · 현금흐름:</strong> ${d.fundamental.epsGrowth || "분기 순이익 성장세 유지"} 및 ${d.fundamental.cashFlow || "영업현금흐름 흑자 구조"}로 기초체력이 탄탄합니다.</p>
+          <p class="text-slate-800 leading-relaxed break-keep">• <strong class="text-[#1B3664]">접근 전략:</strong> ${d.newsSummary[2] || d.newsSummary[1] || "지지선 확인 후 분할로 접근하는 것이 안전합니다."}</p>
         </div>
       `;
 
       document.getElementById("jangungBriefingCard").innerHTML = `
         <div class="flex items-center justify-between border-b border-slate-200 pb-2">
-          <span class="font-black text-amber-800 text-[15px]">② 장웅 팀장 · 차트/패턴</span>
+          <span class="font-black text-amber-800 text-[15px]">② 장웅 팀장 · 차트/패턴 &amp; 수급 힘</span>
           <span class="px-2.5 py-0.5 rounded-full border text-xs font-extrabold ${verdictBadgeCls(v.jangung)}">${v.jangung}</span>
         </div>
         ${jangungReasonHtml}
@@ -1402,8 +1407,8 @@
             <div class="font-extrabold text-amber-900 truncate">${d.pattern.label}</div>
           </div>
           <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-            <div class="text-[11px] font-bold text-slate-500 mb-0.5">상대거래량 / 매수압력</div>
-            <div class="font-extrabold text-slate-900">RVOL ${sp.rvol}x · 매수 ${sp.buyPressure}%</div>
+            <div class="text-[11px] font-bold text-slate-500 mb-0.5">시장 힘 (거래량 · 매수세)</div>
+            <div class="font-extrabold text-slate-900 truncate">평소 ${sp.rvol}배 · 매수 ${sp.buyPressure}% (${sp.buyPressure >= 55 ? "매수 우세" : "관망"})</div>
           </div>
         </div>
         <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5 text-slate-700 flex-1">
@@ -1466,18 +1471,50 @@
       `;
 
       const isWmaAligned = d.wma.wma10 > d.wma.wma20 && d.wma.wma20 > d.wma.wma50 && d.wma.wma50 > d.wma.wma150;
+      const isLongWma = state.strategy === "long";
+      const focusKeys = isLongWma ? ["50", "150", "200"] : ["10", "20"];
+      const refLine = isLongWma ? d.wma.wma50 : d.wma.wma20;
+      const refName = isLongWma ? "50WMA(중기 추세선)" : "20WMA(스윙 생명선)";
+      const gapPct = refLine > 0 ? ((d.price - refLine) / refLine) * 100 : 0;
+      const gapText = `${gapPct >= 0 ? "+" : ""}${gapPct.toFixed(1)}%`;
+      const gapZoneLabel = gapPct < 0
+        ? "기준선 아래 (관망·회복 대기)"
+        : gapPct <= (isLongWma ? 12 : 6)
+          ? "적정 눌림·안착권"
+          : "단기 이격 과열 (추격 주의)";
+      const wmaGuide = isLongWma
+        ? (isWmaAligned
+            ? `💡 50·150·200선 큰 추세가 정배열입니다. 주가가 ${refName} 위(${gapText})에서 버티면 중장기 보유·분할 적립에 유리합니다.`
+            : `💡 50·150·200선 배열이 아직 완전히 정리되지 않았습니다. ${refName} 회복 여부를 먼저 확인하세요.`)
+        : (isWmaAligned
+            ? `💡 미너비니식 스윙 원칙: 큰 추세(50·150·200선)가 우상향이고, 단기 생명선 ${refName} 대비 ${gapText}(${gapZoneLabel}) 구간입니다.`
+            : `💡 단기 이평선(10·20선)이 흔들리는 구간입니다. 20WMA 안착 전까지는 성급한 진입을 자제하세요.`);
+
       document.getElementById("wmaCard").innerHTML = `
-        <div class="flex items-center justify-between mb-2.5">
-          <span class="text-[13px] font-extrabold text-slate-900">📈 가중이동평균선 (WMA)</span>
+        <div class="flex items-center justify-between mb-2">
+          <div class="flex items-center gap-1.5">
+            <span class="text-[13px] font-extrabold text-slate-900">📈 가중이동평균선 (WMA)</span>
+            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${isLongWma ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-800"}">${isLongWma ? "50·150·200 강조" : "10·20 스윙 강조"}</span>
+          </div>
           <span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold border ${isWmaAligned ? "bg-emerald-50 text-emerald-800 border-emerald-300" : "bg-amber-50 text-amber-800 border-amber-300"}">${isWmaAligned ? "정배열" : "혼조/역배열"}</span>
         </div>
-        <div class="grid grid-cols-5 gap-1.5 text-center text-xs font-mono">
-          ${[["10", d.wma.wma10], ["20", d.wma.wma20], ["50", d.wma.wma50], ["150", d.wma.wma150], ["200", d.wma.wma200]].map(([k, val]) => `
-            <div class="p-2 rounded-lg bg-slate-50 border border-slate-200">
-              <div class="text-[11px] text-slate-500 font-bold">${k}</div>
+        <div class="grid grid-cols-5 gap-1.5 text-center text-xs font-mono mb-2.5">
+          ${[["10", d.wma.wma10], ["20", d.wma.wma20], ["50", d.wma.wma50], ["150", d.wma.wma150], ["200", d.wma.wma200]].map(([k, val]) => {
+            const isFocus = focusKeys.includes(k);
+            return `
+            <div class="p-2 rounded-lg border ${isFocus ? "bg-[#1B3664]/8 border-[#1B3664]/40 ring-1 ring-[#1B3664]/20" : "bg-slate-50 border-slate-200"}">
+              <div class="text-[11px] ${isFocus ? "text-[#1B3664] font-black" : "text-slate-500 font-bold"}">${k}${isFocus ? "★" : ""}</div>
               <div class="font-bold text-slate-900 mt-0.5">${fmtMoney(val)}</div>
             </div>
-          `).join("")}
+          `;
+          }).join("")}
+        </div>
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between text-xs font-bold px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200">
+            <span class="text-slate-600">${refName} 이격도</span>
+            <span class="font-extrabold ${gapPct < 0 ? "text-rose-700" : gapPct <= (isLongWma ? 12 : 6) ? "text-emerald-700" : "text-amber-800"}">${gapText} · ${gapZoneLabel}</span>
+          </div>
+          <p class="text-xs text-slate-700 leading-relaxed break-keep px-0.5">${wmaGuide}</p>
         </div>
       `;
 
@@ -1585,10 +1622,10 @@
 
       const orderedAssets = sortAssetsFixedOrder(m.assetStrength);
       const moodSourceFallback = {
-        "유동성": { source: "연준 H.4.1", detail: "순유동성이 보합이고 지급준비금이 경계 수준 위에 있어 급한 긴축 신호는 아닙니다." },
+        "유동성": { source: "연준 H.4.1", detail: "순유동성이 보합(+3.4B)이고 지급준비금(3.00조$)이 경계 수준 위에 있어 급한 긴축 신호는 아닙니다." },
         "금리": { source: "미 국채 10Y", detail: "미 10년물 금리가 중립 박스권에서 움직이며 방향성을 탐색 중입니다." },
         "신용 스프레드": { source: "ICE BofA HY", detail: "전일보다는 18bp 소폭 줄었지만 한 달 전보다 37bp 넓어 신용 부담이 남아 있습니다." },
-        "유가": { source: "NYMEX WTI", detail: "WTI 유가가 안정권에 머물러 인플레이션 자극 우려가 낮습니다." }
+        "유가": { source: "NYMEX WTI", detail: "WTI 유가($80.7)가 $80 안팎의 중립 상단에서 움직이며 인플레이션 자극 여부를 주시하는 구간입니다." }
       };
 
       bodyEl.innerHTML = `

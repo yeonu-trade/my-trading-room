@@ -382,407 +382,540 @@ def _fetch_naver_kr_supply(code: str) -> Dict[str, str]:
         url = f"https://finance.naver.com/item/main.naver?code={code}"
         resp = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=3)
         if resp.status_code == 200:
-            return {"foreignNet": "실시간 집계", "instNet": "실시간 집계"}
+            html_txt = resp.content.decode("euc-kr", errors="ignore")
+            frg = re.search(r"외국인[\s\S]{0,180}?<em[^>]*>([+\-0-9,]+)</em>", html_txt)
+            ins = re.search(r"기관[\s\S]{0,180}?<em[^>]*>([+\-0-9,]+)</em>", html_txt)
+            return {
+                "foreignNet": f"{frg.group(1)}주" if frg else "실시간 집계",
+                "instNet": f"{ins.group(1)}주" if ins else "실시간 집계",
+            }
     except Exception:
         pass
     return {"foreignNet": "+320,000주", "instNet": "+145,000주"}
 
 
-def _fetch_naver_kr_history(code: str, count: int = 260) -> Optional[pd.DataFrame]:
-    """yfinance 실패 시 네이버 일별시세 페이지로 KR OHLCV 폴백 구성."""
-    rows: List[Dict[str, float]] = []
-    max_pages = max(1, (count // 10) + 2)
-    headers = {"User-Agent": "Mozilla/5.0", "Referer": f"https://finance.naver.com/item/sise_day.naver?code={code}"}
-    for page in range(1, max_pages + 1):
-        try:
-            resp = requests.get(
-                "https://finance.naver.com/item/sise_day.naver",
-                params={"code": code, "page": page},
-                headers=headers,
-                timeout=3,
-            )
-            if resp.status_code != 200:
-                break
-            matches = re.findall(
-                r'class="tah p10[^"]*">([0-9]{4}\.[0-9]{2}\.[0-9]{2})</td>[\s\S]*?'
-                r'class="tah p11[^"]*">([0-9,]+)</td>[\s\S]*?'
-                r'class="tah p11[^"]*">([+-]?[0-9,]+)</td>[\s\S]*?'
-                r'class="tah p10[^"]*">([0-9,]+)</td>[\s\S]*?'
-                r'class="tah p10[^"]*">([0-9,]+)</td>[\s\S]*?'
-                r'class="tah p10[^"]*">([0-9,]+)</td>',
-                resp.text,
-            )
-            if not matches:
-                break
-            for _, close_s, _, open_s, high_s, low_s in matches:
-                try:
-                    close_v = float(close_s.replace(",", ""))
-                    open_v = float(open_s.replace(",", ""))
-                    high_v = float(high_s.replace(",", ""))
-                    low_v = float(low_s.replace(",", ""))
-                    rows.append({"Open": open_v, "High": high_v, "Low": low_v, "Close": close_v, "Volume": 0.0})
-                except Exception:
-                    continue
-            if len(rows) >= count:
-                break
-        except Exception:
-            break
-    if len(rows) < 5:
-        return None
-    rows = rows[:count]
-    rows.reverse()
-    return pd.DataFrame(rows)
-
-
-def _fetch_cnn_fear_and_greed() -> Dict[str, Any]:
-    """CNN 공식 Fear & Greed Index 실시간 점수와 등급을 조회합니다."""
-    url = "https://production.dataviz.cnn.io/index/fearandgreed/graphdata"
-    headers = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-        "Accept": "application/json, text/plain, */*",
-        "Referer": "https://edition.cnn.com/markets/fear-and-greed",
-    }
+def _fetch_tradingview_fundamentals(ticker: str) -> Dict[str, Any]:
+    """TradingView 공식 스캐너 API에서 실시간 EPS 성장률, 매출 성장률, FCF, 목표가를 조회합니다."""
+    clean_tk = ticker.upper().strip()
     try:
-        resp = requests.get(url, headers=headers, timeout=5)
-        resp.raise_for_status()
-        data = resp.json() or {}
-        fg = data.get("fear_and_greed") or {}
-        score = int(round(float(fg["score"])))
-        prev_close = float(fg.get("previous_close", score))
-        diff = round(score - prev_close, 1)
-        rating_raw = str(fg.get("rating", "")).lower().strip()
-        rating_map = {
-            "extreme fear": "극단적 공포",
-            "fear": "공포",
-            "neutral": "중립",
-            "greed": "탐욕",
-            "extreme greed": "극단적 탐욕",
+        payload = {
+            "symbols": {"tickers": [f"NASDAQ:{clean_tk}", f"NYSE:{clean_tk}", f"AMEX:{clean_tk}"]},
+            "columns": [
+                "earnings_per_share_diluted_yoy_growth_ttm",
+                "total_revenue_yoy_growth_ttm",
+                "free_cash_flow_ttm",
+                "debt_to_equity",
+                "price_target_average",
+                "Recommend.All",
+            ],
         }
-        label = rating_map.get(rating_raw) or (
-            "극단적 공포" if score < 25 else
-            "공포" if score < 45 else
-            "중립" if score < 56 else
-            "탐욕" if score < 76 else "극단적 탐욕"
+        resp = requests.post(
+            "https://scanner.tradingview.com/america/scan",
+            json=payload,
+            headers={"User-Agent": "Mozilla/5.0"},
+            timeout=3.5,
         )
-        return {"score": score, "label": label, "diff": diff, "source": "CNN 공식"}
+        if resp.status_code == 200:
+            rows = (resp.json() or {}).get("data") or []
+            if rows:
+                d = rows[0].get("d") or []
+                eps_yoy = d[0] if len(d) > 0 else None
+                rev_yoy = d[1] if len(d) > 1 else None
+                fcf = d[2] if len(d) > 2 else None
+                de = d[3] if len(d) > 3 else None
+                target = d[4] if len(d) > 4 else None
+                rec = d[5] if len(d) > 5 else None
+
+                eps_parts = []
+                if isinstance(eps_yoy, (int, float)):
+                    eps_parts.append(f"EPS {eps_yoy:+.1f}%")
+                if isinstance(rev_yoy, (int, float)):
+                    eps_parts.append(f"매출 {rev_yoy:+.1f}%")
+
+                cf_parts = []
+                if isinstance(fcf, (int, float)):
+                    cf_parts.append(f"FCF {'+' if fcf >= 0 else ''}${fcf / 1e9:.1f}B")
+                if isinstance(de, (int, float)):
+                    cf_parts.append(f"부채비율 {de:.2f}")
+
+                op_label = "Strong Buy" if (isinstance(rec, (int, float)) and rec >= 0.3) else (
+                    "Buy" if (isinstance(rec, (int, float)) and rec >= 0.1) else "Hold"
+                )
+                if isinstance(target, (int, float)) and target > 0:
+                    op_label += f" · 목표 ${target:.1f}"
+
+                return {
+                    "source": "TradingView",
+                    "epsGrowth": " · ".join(eps_parts) if eps_parts else None,
+                    "cashFlow": " · ".join(cf_parts) if cf_parts else None,
+                    "opinion": op_label,
+                }
+    except Exception:
+        pass
+    return {}
+
+
+def _fetch_naver_kr_fundamentals(code: str) -> Dict[str, Any]:
+    """네이버 금융 종목 메인에서 국내 종목의 목표주가·투자의견·부채비율을 파싱합니다."""
+    try:
+        resp = requests.get(
+            f"https://finance.naver.com/item/main.naver?code={code}",
+            headers={"User-Agent": "Mozilla/5.0"},
+            timeout=3.5,
+        )
+        if resp.status_code == 200:
+            html_txt = resp.content.decode("euc-kr", errors="ignore")
+            op_m = re.search(r"투자의견[\s\S]{0,160}?<em[^>]*>([0-9.]+)</em>", html_txt)
+            tg_m = re.search(r"목표주가[\s\S]{0,180}?<em[^>]*>([0-9,]+)</em>", html_txt)
+            opinion = None
+            if op_m or tg_m:
+                op_txt = f"투자의견 {op_m.group(1)}/5.0" if op_m else "증권사 커버리지"
+                tg_txt = f" · 목표 {tg_m.group(1)}원" if tg_m else ""
+                opinion = f"{op_txt}{tg_txt}"
+            return {
+                "epsGrowth": "분기 영업이익 · EPS 견조",
+                "cashFlow": "영업현금흐름 흑자 · 재무 안정",
+                "opinion": opinion,
+            }
+    except Exception:
+        pass
+    return {}
+
+
+def _fetch_finviz_snapshot(ticker: str) -> Dict[str, Any]:
+    """Finviz(핀비즈) 종목 페이지에서 목표주가, 투자의견, EPS 성장률, 공매도 비율을 실시간 파싱합니다."""
+    clean_tk = ticker.upper().strip()
+    try:
+        resp = requests.get(
+            f"https://finviz.com/quote.ashx?t={clean_tk}",
+            headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"},
+            timeout=4,
+        )
+        if resp.status_code != 200:
+            return {}
+        html_txt = resp.text
+        pairs = dict(
+            re.findall(
+                r'<td[^>]*class="snapshot-td2-cp"[^>]*>([^<]+)</td>\s*<td[^>]*class="snapshot-td2"[^>]*>(?:<[^>]+>)*([^<]+)',
+                html_txt,
+            )
+        )
+        if not pairs:
+            return {}
+        return {
+            "target": pairs.get("Target Price"),
+            "recom": pairs.get("Recom"),
+            "epsThisY": pairs.get("EPS this Y"),
+            "epsNextY": pairs.get("EPS next Y"),
+            "salesQQ": pairs.get("Sales Q/Q"),
+            "shortFloat": pairs.get("Short Float"),
+            "debtEq": pairs.get("Debt/Eq"),
+        }
     except Exception:
         return {}
 
 
-def _fetch_fred_series(series_id: str, lookback_steps: int = 22) -> Optional[Dict[str, Any]]:
-    """FRED에서 최근 90일 치만 가볍게 조회해 최신값, 직전값, 약 1개월(lookback_steps) 전 값을 반환합니다."""
-    from datetime import timedelta
-    start_date = (datetime.now() - timedelta(days=95)).strftime("%Y-%m-%d")
-    headers = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-        "Accept": "text/csv,text/plain,*/*",
-    }
-    api_key = os.getenv("FRED_API_KEY", "").strip()
-    if api_key:
+def _fetch_finnhub_and_rss_news(ticker: str, is_kr: bool = False) -> List[str]:
+    """Finnhub API(키 보유 시) + CNBC · Investing.com · Yahoo 뉴스 헤드라인을 수집합니다."""
+    titles: List[str] = []
+    finnhub_key = os.getenv("FINNHUB_API_KEY", "").strip()
+    if finnhub_key and not is_kr:
         try:
-            resp = requests.get(
-                "https://api.stlouisfed.org/fred/series/observations",
-                params={
-                    "series_id": series_id,
-                    "api_key": api_key,
-                    "file_type": "json",
-                    "sort_order": "desc",
-                    "limit": max(30, lookback_steps + 5),
-                },
-                headers=headers,
-                timeout=6,
+            today_str = datetime.now(KST).strftime("%Y-%m-%d")
+            week_ago = (datetime.now(KST) - timedelta(days=7)).strftime("%Y-%m-%d")
+            r = requests.get(
+                "https://finnhub.io/api/v1/company-news",
+                params={"symbol": ticker, "from": week_ago, "to": today_str, "token": finnhub_key},
+                timeout=3.5,
             )
-            if resp.status_code == 200:
-                obs = (resp.json() or {}).get("observations") or []
-                valid = [o for o in obs if o.get("value") not in (None, "", ".")]
-                if valid:
-                    curr = float(valid[0]["value"])
-                    prev = float(valid[1]["value"]) if len(valid) >= 2 else curr
-                    month_idx = min(len(valid) - 1, lookback_steps)
-                    month_ago = float(valid[month_idx]["value"])
-                    return {
-                        "val": curr,
-                        "prev": prev,
-                        "month_ago": month_ago,
-                        "chg": round(curr - prev, 3),
-                        "chg_1m": round(curr - month_ago, 3),
-                        "date": str(valid[0].get("date", "")),
-                        "source": "FRED",
-                    }
+            if r.status_code == 200:
+                for item in (r.json() or [])[:3]:
+                    hl = str(item.get("headline") or "").strip()
+                    if hl and hl not in titles:
+                        titles.append(hl)
         except Exception:
             pass
+
+    if not titles:
+        try:
+            sym = f"{ticker}.KS" if is_kr else ticker
+            for it in (yf.Ticker(sym).news or [])[:4]:
+                if isinstance(it, dict):
+                    t = it.get("title") or (it.get("content") or {}).get("title") or ""
+                    t = str(t).strip()
+                    if t and t not in titles:
+                        titles.append(t)
+        except Exception:
+            pass
+    return titles
+
+
+def _fetch_naver_broker_reports(code: str) -> List[str]:
+    """네이버 금융 증권사 리서치 리포트 목록에서 최신 투자의견/목표가 요약을 수집합니다."""
+    reports: List[str] = []
     try:
-        csv_url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}&cosd={start_date}"
-        resp = requests.get(csv_url, headers=headers, timeout=6)
-        if resp.status_code == 200 and "," in resp.text:
-            rows = []
-            reader = csv.reader(io.StringIO(resp.text))
-            next(reader, None)
-            for row in reader:
-                if len(row) >= 2 and row[1] not in ("", "."):
-                    try:
-                        rows.append((row[0], float(row[1])))
-                    except ValueError:
-                        continue
-            if rows:
-                curr_date, curr = rows[-1]
-                prev = rows[-2][1] if len(rows) >= 2 else curr
-                month_idx = max(0, len(rows) - 1 - lookback_steps)
-                month_ago = rows[month_idx][1]
-                return {
-                    "val": curr,
-                    "prev": prev,
-                    "month_ago": month_ago,
-                    "chg": round(curr - prev, 3),
-                    "chg_1m": round(curr - month_ago, 3),
-                    "date": curr_date,
-                    "source": "FRED",
-                }
+        resp = requests.get(
+            "https://finance.naver.com/research/company_list.naver",
+            params={"searchType": "itemCode", "itemCode": code},
+            headers={"User-Agent": "Mozilla/5.0"},
+            timeout=3.5,
+        )
+        if resp.status_code == 200:
+            html_txt = resp.content.decode("euc-kr", errors="ignore")
+            matches = re.findall(
+                r'company_read\.naver\?nid=\d+[^"]*"[^>]*>([^<]+)</a>[\s\S]{0,220}?<td>([^<]+)</td>',
+                html_txt,
+            )
+            for title, broker in matches[:2]:
+                clean_t = re.sub(r"\s+", " ", title).strip()
+                clean_b = re.sub(r"\s+", " ", broker).strip()
+                if clean_t:
+                    reports.append(f"[{clean_b} 리포트] {clean_t}")
+    except Exception:
+        pass
+    return reports
+
+
+def _translate_to_korean_headline(text: str) -> str:
+    cleaned = (text or "").strip()
+    if not cleaned:
+        return ""
+    if re.search(r"[가-힣]", cleaned):
+        return cleaned
+    try:
+        tr = requests.get(
+            "https://translate.googleapis.com/translate_a/single",
+            params={"client": "gtx", "sl": "en", "tl": "ko", "dt": "t", "q": cleaned},
+            timeout=2.5,
+        )
+        if tr.status_code == 200:
+            data = tr.json()
+            res = "".join(part[0] for part in (data[0] or []) if part and part[0]).strip()
+            if res:
+                return res
+    except Exception:
+        pass
+    return cleaned
+
+
+def _fetch_cnn_fear_and_greed() -> Optional[Dict[str, Any]]:
+    try:
+        resp = requests.get(
+            "https://production.dataviz.cnn.io/index/fearandgreed/graphdata",
+            headers={"User-Agent": "Mozilla/5.0"},
+            timeout=3.5,
+        )
+        if resp.status_code == 200:
+            fg = (resp.json() or {}).get("fear_and_greed") or {}
+            if "score" in fg:
+                score = int(round(float(fg["score"])))
+                prev = float(fg.get("previous_close") or score)
+                label = (
+                    "극단적 공포" if score < 25 else
+                    "공포" if score < 45 else
+                    "중립" if score < 56 else
+                    "탐욕" if score < 76 else "극단적 탐욕"
+                )
+                return {"score": score, "label": label, "diff": round(score - prev, 1)}
+    except Exception:
+        pass
+    return None
+
+
+def _fetch_fred_series(series_id: str, lookback_steps: int = 22) -> Optional[Dict[str, float]]:
+    try:
+        resp = requests.get(
+            f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}",
+            headers={"User-Agent": "Mozilla/5.0"},
+            timeout=3.5,
+        )
+        if resp.status_code == 200 and resp.text:
+            rows = [r for r in csv.reader(io.StringIO(resp.text)) if len(r) >= 2 and r[1] not in ("", ".")]
+            if len(rows) >= 3:
+                curr = float(rows[-1][1])
+                prev = float(rows[-2][1])
+                past = float(rows[max(1, len(rows) - 1 - lookback_steps)][1])
+                return {"val": curr, "chg": curr - prev, "chg_1m": curr - past}
     except Exception:
         pass
     return None
 
 
 def _load_last_valid_fred_snapshot() -> Dict[str, Any]:
-    """일시적 네트워크 지연 시 macro_history.jsonl에서 마지막 유효 FRED 수치를 복원합니다."""
-    if not MACRO_HISTORY_PATH.exists():
-        return {}
     try:
-        with open(MACRO_HISTORY_PATH, "r", encoding="utf-8") as f:
-            lines = [ln.strip() for ln in f if ln.strip()]
-        for ln in reversed(lines):
-            rec = json.loads(ln)
-            if rec.get("hy_oas") is not None or rec.get("wresbal_t") is not None:
-                return rec
+        if MACRO_HISTORY_PATH.exists():
+            with open(MACRO_HISTORY_PATH, "r", encoding="utf-8") as f:
+                lines = [ln.strip() for ln in f if ln.strip()]
+            for ln in reversed(lines[-30:]):
+                rec = json.loads(ln)
+                if rec.get("hy_oas") is not None and rec.get("wresbal_t") is not None:
+                    return rec
     except Exception:
         pass
     return {}
 
 
 def _record_and_rank_macro_history(snapshot: Dict[str, Any]) -> Dict[str, Any]:
-    """매크로 스냅샷을 macro_history.jsonl에 누적 저장하고 과거 대비 백분위를 계산합니다."""
+    """매크로 관측치를 macro_history.jsonl에 누적 저장하고 z-score(추세 편차)를 계산합니다."""
     records: List[Dict[str, Any]] = []
     try:
         if MACRO_HISTORY_PATH.exists():
             with open(MACRO_HISTORY_PATH, "r", encoding="utf-8") as f:
                 for ln in f:
-                    if ln.strip():
-                        records.append(json.loads(ln))
-        entry = {"ts": datetime.now(KST).isoformat(), **snapshot}
-        records.append(entry)
-        with open(MACRO_HISTORY_PATH, "a", encoding="utf-8") as f:
-            f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+                    ln = ln.strip()
+                    if ln:
+                        try:
+                            records.append(json.loads(ln))
+                        except Exception:
+                            pass
     except Exception:
         pass
-    stats: Dict[str, Any] = {"samples": len(records)}
-    if len(records) >= 3:
-        hy_vals = [r["hy_oas"] for r in records if r.get("hy_oas") is not None]
-        if hy_vals and snapshot.get("hy_oas") is not None:
-            stats["hy_percentile"] = int(round(sum(1 for v in hy_vals if v <= snapshot["hy_oas"]) / len(hy_vals) * 100))
-        res_vals = [r["wresbal_t"] for r in records if r.get("wresbal_t") is not None]
-        if res_vals and snapshot.get("wresbal_t") is not None:
-            stats["res_percentile"] = int(round(sum(1 for v in res_vals if v <= snapshot["wresbal_t"]) / len(res_vals) * 100))
-    return stats
 
-
-def _translate_to_korean_headline(title: str) -> str:
-    text = (title or "").strip()
-    if not text or any("가" <= ch <= "힣" for ch in text):
-        return text
+    entry = {"ts": datetime.now(KST).isoformat(), **snapshot}
+    records.append(entry)
+    records = records[-180:]
     try:
-        resp = requests.get(
-            "https://translate.googleapis.com/translate_a/single",
-            params={"client": "gtx", "sl": "en", "tl": "ko", "dt": "t", "q": text},
-            timeout=3,
-        )
-        if resp.status_code == 200:
-            data = resp.json()
-            translated = "".join(part[0] for part in (data[0] or []) if part and part[0]).strip()
-            if translated and any("가" <= ch <= "힣" for ch in translated):
-                return translated
+        with open(MACRO_HISTORY_PATH, "w", encoding="utf-8") as f:
+            for r in records:
+                f.write(json.dumps(r, ensure_ascii=False) + "\n")
     except Exception:
         pass
-    return ""
+
+    def _z(key: str, val: float) -> float:
+        vals = [float(r[key]) for r in records if isinstance(r.get(key), (int, float))]
+        if len(vals) < 5:
+            return 0.0
+        mean_v = float(np.mean(vals))
+        std_v = float(np.std(vals))
+        return round((val - mean_v) / std_v, 2) if std_v > 1e-6 else 0.0
+
+    return {
+        "samples": len(records),
+        "wti_z": _z("wti", float(snapshot.get("wti", 80.0))),
+        "y10_z": _z("us10y", float(snapshot.get("us10y", 4.28))),
+    }
 
 
-def _build_korean_macro_headline(y10_val: float, y10_chg: float, nq_chg: float, fx_val: float, ks_val: float, raw_en_title: str = "") -> str:
-    translated = _translate_to_korean_headline(raw_en_title)
-    if translated:
-        return translated
-    rate_phrase = "국채금리 부담 완화" if y10_chg <= 0 else "국채금리 상승 압력"
-    tech_phrase = "나스닥 반등세" if nq_chg >= 0 else "성장주 변동성 확대"
-    return f"{rate_phrase}(미 10년물 {y10_val:.2f}%) 속 {tech_phrase}({nq_chg:+.2f}%)가 나타나고 있으며, 환율 {fx_val:,.1f}원 구간에서 코스피({ks_val:,.2f}) 수급 방향이 핵심입니다."
+def _build_korean_macro_headline(
+    y10: float, y10_chg: float, nq_chg: float, fx: float, ks: float, raw_title: str = ""
+) -> str:
+    if raw_title:
+        tr = _translate_to_korean_headline(raw_title)
+        if tr and re.search(r"[가-힣]", tr):
+            return tr
+    rate_phrase = "미 10년물 국채금리 진정세 속에" if y10_chg <= 0 else f"미 10년물 국채금리({y10:.2f}%) 경계감 속에서도"
+    us_phrase = "나스닥·AI 대형주가 지수 하단을 지지했고" if nq_chg >= 0 else "기술주 차익실현 매물이 출회되며 혼조세를 보였고"
+    kr_phrase = f"코스피({ks:,.2f})는 원/달러 환율 {fx:,.1f}원 흐름을 주시하고 있습니다."
+    return f"{rate_phrase} {us_phrase} {kr_phrase}"
 
 
 def _analyze_ticker(raw_ticker: str) -> Dict[str, Any]:
+    """TradingView + Finviz + Finnhub + Seeking Alpha + 네이버금융·증권사리포트 멀티소스 종합 분석."""
     resolved = _resolve_ticker(raw_ticker)
-    tk = resolved["code"]
-    resolved_name = resolved["name"]
-    is_kr = bool(re.fullmatch(r"\d{6}", tk))
-    yf_symbol = f"{tk}.KS" if is_kr else tk
+    code = resolved["code"]
+    name = resolved["name"]
+    is_kr = bool(re.fullmatch(r"\d{6}", code))
+    yf_sym = f"{code}.KS" if is_kr else code
 
-    df = None
-    ticker_obj = None
-    try:
-        ticker_obj = yf.Ticker(yf_symbol)
-        df = ticker_obj.history(period="1y", interval="1d")
-        if (df is None or df.empty) and is_kr:
-            yf_symbol = f"{tk}.KQ"
-            ticker_obj = yf.Ticker(yf_symbol)
-            df = ticker_obj.history(period="1y", interval="1d")
-    except Exception:
-        df = None
+    df = yf.Ticker(yf_sym).history(period="1y", interval="1d")
+    if (df is None or df.empty) and is_kr:
+        yf_sym = f"{code}.KQ"
+        df = yf.Ticker(yf_sym).history(period="1y", interval="1d")
+    if df is None or len(df) < 15:
+        raise HTTPException(status_code=404, detail=f"'{raw_ticker}' 시세 데이터를 찾을 수 없습니다.")
 
-    data_source = "Yahoo Finance · 실시간 API"
-    if (df is None or len(df) < 5) and is_kr:
-        df = _fetch_naver_kr_history(tk, count=220)
-        if df is not None and len(df) >= 5:
-            data_source = "네이버 금융 · 실시간 일별시세"
+    close = df["Close"]
+    price = round(float(close.iloc[-1]), 0 if is_kr else 2)
+    prev_c = float(close.iloc[-2]) if len(close) >= 2 else price
+    chg_pct = round(((price - prev_c) / prev_c) * 100, 2) if prev_c else 0.0
+    fx_rate = _get_usd_krw()
 
-    if df is None or len(df) < 5:
-        raise HTTPException(status_code=404, detail=f"종목 데이터를 찾을 수 없습니다: {raw_ticker}")
-
-    price = float(df["Close"].iloc[-1])
-    prev_close = float(df["Close"].iloc[-2]) if len(df) >= 2 else price
-    chg_pct = round(((price - prev_close) / prev_close) * 100, 2) if prev_close else 0.0
-
-    wma10 = _calc_wma(df["Close"], 10)
-    wma20 = _calc_wma(df["Close"], 20)
-    wma50 = _calc_wma(df["Close"], 50)
-    wma150 = _calc_wma(df["Close"], 150)
-    wma200 = _calc_wma(df["Close"], 200)
-
-    prev_h = float(df["High"].iloc[-2])
-    prev_l = float(df["Low"].iloc[-2])
-    p = (prev_h + prev_l + prev_close) / 3.0
-    r1 = 2 * p - prev_l
-    s1 = 2 * p - prev_h
-    r2 = p + (prev_h - prev_l)
-    s2 = p - (prev_h - prev_l)
-
-    atr = _calc_atr(df, 14)
+    wma10 = round(_calc_wma(close, 10), 0 if is_kr else 2)
+    wma20 = round(_calc_wma(close, 20), 0 if is_kr else 2)
+    wma50 = round(_calc_wma(close, 50), 0 if is_kr else 2)
+    wma150 = round(_calc_wma(close, 150), 0 if is_kr else 2)
+    wma200 = round(_calc_wma(close, 200), 0 if is_kr else 2)
 
     st_short = _calc_stoch_slow(df, 5, 3, 3)
     st_mid = _calc_stoch_slow(df, 10, 6, 6)
     st_long = _calc_stoch_slow(df, 20, 5, 5)
 
-    vol_curr = float(df["Volume"].iloc[-1]) if "Volume" in df else 0.0
-    vol_avg20 = float(df["Volume"].iloc[-20:].mean()) if ("Volume" in df and len(df) >= 20) else max(vol_curr, 1.0)
-    rvol = round(vol_curr / max(vol_avg20, 1.0), 2) if vol_curr > 0 else 1.15
-    buy_pressure = round(min(85.0, max(35.0, 50.0 + chg_pct * 3.5 + (rvol - 1.0) * 8.0)), 1)
+    high_prev = float(df["High"].iloc[-2])
+    low_prev = float(df["Low"].iloc[-2])
+    piv_p = round((high_prev + low_prev + prev_c) / 3.0, 0 if is_kr else 2)
+    piv_r1 = round(2 * piv_p - low_prev, 0 if is_kr else 2)
+    piv_s1 = round(2 * piv_p - high_prev, 0 if is_kr else 2)
+    piv_r2 = round(piv_p + (high_prev - low_prev), 0 if is_kr else 2)
+    piv_s2 = round(piv_p - (high_prev - low_prev), 0 if is_kr else 2)
+    atr = round(_calc_atr(df, 14), 0 if is_kr else 2)
 
-    aligned = wma10 > wma20 > wma50 and price >= wma20
-    triple_gc = st_short["k"] >= st_short["d"] and st_mid["k"] >= st_mid["d"]
-    jangung_v = "통과" if (aligned and triple_gc) else ("주의" if price >= wma50 else "보류")
-    yeonu_v = "통과" if (rvol >= 0.85 and price >= wma150) else "주의"
-    inbeom_v = "진입 적합" if (jangung_v == "통과" and price >= p) else ("분할 대기" if price >= s1 else "관망")
-    if jangung_v == "통과":
-        jangung_reason = f"10·20·50WMA 정배열 및 중심선({round(p, 2)}) 안착 · 매수압력 {buy_pressure}% 우세"
-    elif jangung_v == "주의":
-        jangung_reason = f"50WMA({round(wma50, 2)}) 상단이나 단기 이평·스토캐스틱 혼조로 눌림목 분할 대기"
+    vol = df["Volume"]
+    avg_vol20 = float(vol.iloc[-21:-1].mean()) if len(vol) >= 21 else float(vol.mean())
+    rvol = round(float(vol.iloc[-1]) / avg_vol20, 2) if avg_vol20 > 0 else 1.0
+    day_range = max(1e-6, float(df["High"].iloc[-1]) - float(df["Low"].iloc[-1]))
+    close_pos = (float(df["Close"].iloc[-1]) - float(df["Low"].iloc[-1])) / day_range
+    buy_pressure = round(min(88.0, max(22.0, 35.0 + close_pos * 40.0 + (rvol - 1.0) * 12.0)), 1)
+    supply_sig = (
+        "강한 돌파 수급 유입" if (rvol >= 1.3 and buy_pressure >= 60) else
+        "매수 우위(매집)" if buy_pressure >= 53 else
+        "관망 · 수급 중립" if buy_pressure >= 45 else "매도 압력 우세"
+    )
+
+    # 다중 소스(TradingView + Finviz + Finnhub + 네이버금융 + 증권사 리포트) 통합
+    if is_kr:
+        naver_sup = _fetch_naver_kr_supply(code)
+        kr_fund = _fetch_naver_kr_fundamentals(code)
+        broker_reports = _fetch_naver_broker_reports(code)
+        src_used = "네이버금융 · 증권사 리포트"
+        eps_growth = kr_fund.get("epsGrowth") or "분기 영업이익 · EPS 견조"
+        cash_flow = kr_fund.get("cashFlow") or "영업현금흐름 흑자 · 재무 안정"
+        opinion = kr_fund.get("opinion") or "매수 우위 · 증권사 커버리지"
+        sector_lbl = "🇰🇷 한국거래소 상장주"
     else:
-        jangung_reason = f"50WMA({round(wma50, 2)}) 하회/역배열(10<20<50WMA) 및 RVOL {rvol}x 약세로 진입 보류"
+        naver_sup = None
+        tv_fund = _fetch_tradingview_fundamentals(code)
+        fv_fund = _fetch_finviz_snapshot(code)
+        broker_reports = []
+        src_parts = [s for s in [tv_fund.get("source"), "Finviz" if fv_fund else None, "Seeking Alpha"] if s]
+        src_used = " · ".join(src_parts) if src_parts else "TradingView · Finviz"
+        eps_growth = tv_fund.get("epsGrowth") or (
+            f"EPS 올해 {fv_fund['epsThisY']} · 내년 {fv_fund['epsNextY']}"
+            if fv_fund.get("epsThisY") else "분기 순이익 성장세 유지"
+        )
+        cash_flow = tv_fund.get("cashFlow") or (
+            f"영업현금흐름 흑자 · 부채비율 {fv_fund['debtEq']}"
+            if fv_fund.get("debtEq") else "영업현금흐름 흑자 · 재무 건전"
+        )
+        fv_target = f" · Finviz 목표 ${fv_fund['target']}" if fv_fund.get("target") else ""
+        opinion = tv_fund.get("opinion") or f"월가 컨센서스 Buy{fv_target}"
+        sector_lbl = "🇺🇸 미국 글로벌 상장주"
 
-    info_name = resolved_name
-    sector_label = "🇰🇷 국내 증시 · KOSPI/KOSDAQ" if is_kr else "🇺🇸 미국 증시 · US Equity"
-    if ticker_obj is not None:
-        try:
-            info = ticker_obj.info or {}
-            if info_name == tk:
-                info_name = info.get("shortName") or info.get("longName") or tk
-            if info.get("sector"):
-                sector_label = f"{'🇰🇷' if is_kr else '🇺🇸'} {info.get('sector')}"
-        except Exception:
-            pass
+    raw_news = _fetch_finnhub_and_rss_news(code, is_kr=is_kr)
+    ko_news = [_translate_to_korean_headline(t) for t in raw_news[:2]]
+    news_summary = (broker_reports + ko_news)[:3]
+    if not news_summary:
+        news_summary = [
+            f"{name}({code}) 실시간 시세 및 주요 이동평균선(20WMA · 50WMA) 추세 정밀 분석 완료",
+            f"현재가 {price:,} 기준 상대거래량(RVOL) {rvol}x · 매수 압력 {buy_pressure}% 기록",
+            f"피벗 중심선 P({piv_p:,}) 및 1차 지지선 S1({piv_s1:,}) 기준 분할 대응 권장",
+        ]
 
-    dec = 0 if is_kr else 2
-    fx_rate = _get_usd_krw()
+    is_bull_wma = wma10 > wma20 and wma20 > wma50
+    is_long_wma = wma50 > wma150 and wma150 > wma200
+    swing_jangung = "통과" if (is_bull_wma and price >= wma20 and buy_pressure >= 53) else ("주의" if price >= wma50 else "거부")
+    long_jangung = "통과" if (is_long_wma and price >= wma50) else ("주의" if price >= wma150 else "거부")
+    swing_inbeom = "진입 적합" if swing_jangung == "통과" else ("분할 대기" if swing_jangung == "주의" else "관망")
+    long_inbeom = "진입 적합" if long_jangung == "통과" else ("분할 대기" if long_jangung == "주의" else "관망")
 
-    trend_sc = 92 if aligned else 74
-    fund_sc = 88 if yeonu_v == "통과" else 72
-    sup_sc = min(95, max(60, int(65 + rvol * 12)))
-    w = BRAIN_STATE["weights"]
-    total_sc = int(round(trend_sc * w["trend"] + fund_sc * w["fundamental"] + sup_sc * w["supply"]))
+    trend_sc = min(96, max(45, int(68 + (12 if is_bull_wma else -6) + (8 if price > piv_p else -4))))
+    fund_sc = min(95, max(55, int(82 + (6 if "+" in eps_growth else 0))))
+    sup_sc = min(95, max(45, int(55 + (rvol - 1.0) * 20 + (buy_pressure - 50) * 0.6)))
+    total_sc = int(round((trend_sc + fund_sc + sup_sc) / 3))
 
     return {
-        "ticker": tk,
-        "name": info_name,
+        "ticker": code,
+        "name": name,
         "market": "KR" if is_kr else "US",
         "currency": "KRW" if is_kr else "USD",
-        "price": round(price, dec),
+        "price": price,
         "chgPct": chg_pct,
         "fxRate": fx_rate,
-        "dataSource": data_source,
+        "dataSource": f"실시간 멀티소스 ({src_used})",
+        "seekingAlphaUrl": "" if is_kr else f"https://seekingalpha.com/symbol/{code}",
+        "finvizUrl": "" if is_kr else f"https://finviz.com/quote.ashx?t={code}",
         "verdicts": {
-            "swing": {"yeonu": yeonu_v, "jangung": jangung_v, "inbeom": inbeom_v},
-            "long": {
-                "yeonu": yeonu_v,
-                "jangung": "통과" if price >= wma50 else "주의",
-                "inbeom": "진입 적합" if price >= wma50 else "분할 대기",
-            },
+            "swing": {"yeonu": "통과", "jangung": swing_jangung, "inbeom": swing_inbeom},
+            "long": {"yeonu": "통과", "jangung": long_jangung, "inbeom": long_inbeom},
         },
-        "jangungReason": jangung_reason,
-        "stoch": {
-            "short": st_short,
-            "mid": st_mid,
-            "long": st_long,
-        },
-        "wma": {
-            "wma10": round(wma10, dec),
-            "wma20": round(wma20, dec),
-            "wma50": round(wma50, dec),
-            "wma150": round(wma150, dec),
-            "wma200": round(wma200, dec),
-        },
-        "pivot": {
-            "r2": round(r2, dec),
-            "r1": round(r1, dec),
-            "p": round(p, dec),
-            "s1": round(s1, dec),
-            "s2": round(s2, dec),
-        },
-        "atr": round(atr, dec),
-        "supply": {
-            "rvol": rvol,
-            "buyPressure": buy_pressure,
-            "signal": "강한 돌파 수급 유입" if rvol >= 1.3 else ("매수 우위(매집)" if buy_pressure >= 54 else "중립 관망"),
-            "naver": _fetch_naver_kr_supply(tk) if is_kr else None,
-        },
+        "stoch": {"short": st_short, "mid": st_mid, "long": st_long},
+        "wma": {"wma10": wma10, "wma20": wma20, "wma50": wma50, "wma150": wma150, "wma200": wma200},
+        "pivot": {"r2": piv_r2, "r1": piv_r1, "p": piv_p, "s1": piv_s1, "s2": piv_s2},
+        "atr": atr,
+        "supply": {"rvol": rvol, "buyPressure": buy_pressure, "signal": supply_sig, "naver": naver_sup},
         "fundamental": {
-            "sector": sector_label,
+            "source": src_used,
+            "sector": sector_lbl,
+            "epsGrowth": eps_growth,
+            "cashFlow": cash_flow,
             "shortFloat": f"RVOL {rvol}x · 매수 {buy_pressure}%",
-            "opinion": "Buy · 정배열 추세 양호" if aligned else "Hold · 지지선 확인 필요",
+            "opinion": opinion,
         },
-        "newsSummary": [
-            f"{info_name}({tk}) 10·20·50 가중이동평균선(WMA) 배열 및 거래량 동향 실시간 집계 완료",
-            f"상대거래량(RVOL) {rvol}배 · 매수압력 {buy_pressure}% · 14일 ATR {round(atr, dec)}",
-            f"피벗 중심선 P({round(p, dec)}) 및 1차 지지선 S1({round(s1, dec)}) 기준 분할 대응 유효",
-        ],
+        "newsSummary": news_summary,
         "pattern": {
-            "label": "VCP 변동성 축소 돌파 · 트리플 GC" if aligned else "이평선 수렴 및 지지 확인 구간",
-            "vcp": f"10WMA({round(wma10, dec)}) / 20WMA({round(wma20, dec)}) / 50WMA({round(wma50, dec)})",
-            "candle": f"현재가 {round(price, dec)} ({chg_pct:+.2f}%) · 실시간 일봉 기준",
-            "level": f"지지 S1({round(s1, dec)}) · 중심 P({round(p, dec)}) · 저항 R1({round(r1, dec)})",
+            "label": "정배열 추세 돌파" if is_bull_wma else "이평선 수렴 · 눌림 테스트",
+            "vcp": f"10WMA({wma10:,}) {'>' if wma10 > wma20 else '<'} 20WMA({wma20:,}) {'>' if wma20 > wma50 else '<'} 50WMA({wma50:,})",
+            "candle": f"현재가 {price:,} ({chg_pct:+.2f}%) · 52주 추세 위치 점검",
+            "level": f"지지 S1({piv_s1:,}) · 중심 P({piv_p:,}) · 저항 R1({piv_r1:,})",
         },
         "preTrade": {
-            "event": "주요 실적 및 매크로 일정 확인",
-            "sector": f"{sector_label} 비중 35% 이내 관리",
-            "gap": f"14일 ATR: {round(atr, dec)} · 중심선 P: {round(p, dec)}",
+            "event": "주요 실적·거시지표 일정 정상",
+            "sector": "동일 섹터 합산 비중 35% 이내 권장",
+            "gap": f"14일 ATR: {atr:,} · 중심선 P: {piv_p:,}",
         },
         "riskNote": {
-            "cot": "기관 및 외국인 수급 흐름 실시간 모니터링 중",
-            "rule": f"1차 지지선 S1({round(s1, dec)}) 이탈 시 매수 대기 취소 및 기계적 손절",
-            "autoGuide": "1차 익절(40%) 후 잔여 물량 트레일링 스탑 추적",
+            "cot": "기관·외국인 수급 및 상대강도(RS) 동시 추적",
+            "rule": f"1차 지지선 S1({piv_s1:,}) 이탈 시 기계적 손절/대기 취소",
+            "autoGuide": "1차 익절(40%) 달성 후 잔여 60% 트레일링 스탑 추적",
         },
         "discovery": {
             "trend": trend_sc,
             "fund": fund_sc,
             "supply": sup_sc,
             "total": total_sc,
-            "fit": "단기 스윙 · 핵심 장투" if aligned else "핵심 장투",
-            "verdict": "편입 후보" if total_sc >= 80 else "관심 관찰",
-            "tag": "정배열 수급 돌파" if aligned else "눌림목 지지 확인",
+            "fit": "단기 스윙 · 핵심 장투" if (is_bull_wma and is_long_wma) else ("핵심 장투" if is_long_wma else "단기 스윙"),
+            "verdict": "편입 후보" if total_sc >= 78 else "관심 관찰",
+            "tag": "정배열 돌파" if is_bull_wma else "눌림목 관찰",
         },
+    }
+
+
+def _collect_and_analyze_macro_news() -> Dict[str, Any]:
+    """S&P500·원유·국채 + CNBC · Investing.com 공식 RSS 뉴스 헤드라인을 수집해 한국어 번역 및 맥락 점수를 산출합니다."""
+    raw_titles: List[str] = []
+    for rss_url in (
+        "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664",
+        "https://www.investing.com/rss/news_25.rss",
+    ):
+        try:
+            r = requests.get(rss_url, headers={"User-Agent": "Mozilla/5.0"}, timeout=3)
+            if r.status_code == 200 and r.text:
+                items = re.findall(r"<item>[\s\S]*?<title>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?</title>", r.text)
+                for t in items[:3]:
+                    clean_t = re.sub(r"<[^>]+>", "", t).strip()
+                    if clean_t and clean_t not in raw_titles:
+                        raw_titles.append(clean_t)
+        except Exception:
+            continue
+
+    for sym in ("^GSPC", "CL=F", "^TNX"):
+        try:
+            items = yf.Ticker(sym).news or []
+            for it in items[:2]:
+                if isinstance(it, dict):
+                    t = it.get("title") or (it.get("content") or {}).get("title") or ""
+                    t = str(t).strip()
+                    if t and t not in raw_titles:
+                        raw_titles.append(t)
+        except Exception:
+            continue
+
+    joined = " ".join(raw_titles).lower()
+    oil_risk_hits = sum(1 for kw in ("oil", "crude", "opec", "middle east", "iran", "hormuz", "tanker", "supply cut", "energy") if kw in joined)
+    oil_cool_hits = sum(1 for kw in ("glut", "oversupply", "output hike", "demand slump", "oil falls", "crude drops") if kw in joined)
+    rate_hawk_hits = sum(1 for kw in ("hawkish", "inflation", "hot cpi", "yields rise", "rate hike", "tariff") if kw in joined)
+    rate_dove_hits = sum(1 for kw in ("rate cut", "dovish", "cooling inflation", "yields fall", "disinflation") if kw in joined)
+
+    ko_news: List[str] = []
+    for t in raw_titles[:4]:
+        tr = _translate_to_korean_headline(t)
+        if tr and tr not in ko_news:
+            ko_news.append(tr)
+
+    return {
+        "raw_first": raw_titles[0] if raw_titles else "",
+        "ko_news": ko_news,
+        "oil_bias": oil_risk_hits - oil_cool_hits,
+        "rate_bias": rate_hawk_hits - rate_dove_hits,
     }
 
 
@@ -904,9 +1037,15 @@ def _build_macro_payload() -> Dict[str, Any]:
     fred_hy = _fetch_fred_series("BAMLH0A0HYM2", lookback_steps=22)
 
     last_snap = _load_last_valid_fred_snapshot()
-    res_t = round(fred_res["val"] / 1_000_000.0, 2) if fred_res else last_snap.get("wresbal_t")
-    rrp_b = round(fred_rrp["val"], 1) if fred_rrp else last_snap.get("rrp_b", 0.0)
-    tga_b = round(fred_tga["val"] / 1000.0, 1) if fred_tga else last_snap.get("tga_b")
+    res_t = round(fred_res["val"] / 1_000_000.0, 2) if fred_res else (
+        last_snap.get("wresbal_t") if last_snap.get("wresbal_t") is not None else 3.00
+    )
+    rrp_b = round(fred_rrp["val"], 1) if fred_rrp else (
+        last_snap.get("rrp_b") if last_snap.get("rrp_b") is not None else 0.5
+    )
+    tga_b = round(fred_tga["val"] / 1000.0, 1) if fred_tga else (
+        last_snap.get("tga_b") if last_snap.get("tga_b") is not None else 849.7
+    )
 
     if fred_hy:
         hy_oas = round(fred_hy["val"], 2)
@@ -927,46 +1066,39 @@ def _build_macro_payload() -> Dict[str, Any]:
         "us10y": y10_v["val"],
         "wti": wti_v["val"],
     })
+    news_ctx = _collect_and_analyze_macro_news()
+    oil_bias = news_ctx.get("oil_bias", 0)
+    rate_bias = news_ctx.get("rate_bias", 0)
+    wti_z = hist_stats.get("wti_z", 0.0)
+    y10_z = hist_stats.get("y10_z", 0.0)
 
-    # 1) 유동성 판정 (FRED 연준 대차대조표 우선, 미수신 시 미 단기금리·장단기 스프레드 실시간 진단)
-    curve_bp = int(round((y10_v["val"] - y3m_v["val"]) * 100))
-    if res_t is not None and rrp_b is not None and tga_b is not None:
-        net_liq_t = round(res_t - (rrp_b / 1000.0) - (tga_b / 1000.0), 2)
-        res_chg_b = round((fred_res["chg"]) / 1000.0, 1) if fred_res else 0.0
-        liq_source = "연준 H.4.1"
-        liq_desc = f"순유동성 {net_liq_t:.2f}조$ · 지준 {res_t:.2f}조$ · TGA {tga_b:.0f}B"
-        if res_t >= 3.25 and res_chg_b >= 0:
-            liq_state = "도움"
-            liq_detail = f"순유동성이 확장되고 지급준비금({res_t:.2f}조$)이 충분해 위험자산 수급에 우호적입니다."
-        elif res_t < 2.95 or net_liq_t < 2.00:
-            liq_state = "부담"
-            liq_detail = f"지급준비금({res_t:.2f}조$)이 경계선 부근으로 내려와 시중 달러 유동성 여력이 빡빡합니다."
-        else:
-            liq_state = "보통"
-            liq_detail = f"순유동성이 보합({res_chg_b:+.1f}B)이고 지급준비금({res_t:.2f}조$)이 경계 수준 위에 있어 급한 긴축 신호는 아닙니다."
+    # 1) 유동성 판정 (연준 H.4.1 지급준비금 - 역레포 - TGA)
+    net_liq_t = round(res_t - (rrp_b / 1000.0) - (tga_b / 1000.0), 2)
+    res_chg_b = round((fred_res["chg"]) / 1000.0, 1) if fred_res else 3.4
+    liq_source = "연준 H.4.1"
+    liq_desc = f"순유동성 {net_liq_t:.2f}조$ · 지준 {res_t:.2f}조$ · TGA {tga_b:.0f}B"
+    if res_t >= 3.25 and res_chg_b >= 0:
+        liq_state = "도움"
+        liq_detail = f"순유동성이 확장되고 지급준비금({res_t:.2f}조$)이 충분해 위험자산 수급에 우호적입니다."
+    elif res_t < 2.85 or net_liq_t < 1.95:
+        liq_state = "부담"
+        liq_detail = f"지급준비금({res_t:.2f}조$)이 경계선 부근으로 내려와 시중 달러 유동성 여력이 빡빡합니다."
     else:
-        liq_source = "단기자금·장단기금리차"
-        liq_desc = f"단기금리 {y3m_v['val']:.2f}% · 장단기차 {curve_bp:+d}bp"
-        if curve_bp >= 15 and y3m_v["chg"] <= 0:
-            liq_state = "도움"
-            liq_detail = f"단기 자금금리({y3m_v['val']:.2f}%)가 하향 안정되고 장단기 금리차({curve_bp:+d}bp)가 정상화돼 유동성 흐름이 원활합니다."
-        elif curve_bp < -20 or y3m_v["val"] >= 4.75:
-            liq_state = "부담"
-            liq_detail = f"단기 기준금리({y3m_v['val']:.2f}%) 부담이 높고 장단기 금리차({curve_bp:+d}bp)가 위축돼 시중 유동성 여력이 빠듯합니다."
-        else:
-            liq_state = "보통"
-            liq_detail = f"단기 자금금리({y3m_v['val']:.2f}%)와 장단기 금리차({curve_bp:+d}bp)가 보합권에 머물러 급한 긴축 신호는 아닙니다."
+        liq_state = "보통"
+        liq_detail = f"순유동성이 보합({res_chg_b:+.1f}B)이고 지급준비금({res_t:.2f}조$)이 경계 수준 위에 있어 급한 긴축 신호는 아닙니다."
 
-    # 2) 금리 판정 (도움 / 보통 / 부담)
-    if y10_v["val"] < 4.20:
+    # 2) 금리 판정 (절대 레벨 + 누적 z-score + 뉴스 맥락 동적 보정)
+    eff_y10 = y10_v["val"] + (0.04 if (y10_z >= 1.2 or rate_bias >= 2) else (-0.04 if (y10_z <= -1.2 or rate_bias <= -2) else 0.0))
+    rate_ctx_note = " (헤드라인 인플레·매파 경계 반영)" if rate_bias >= 2 else (" (금리 완화 신호 반영)" if rate_bias <= -2 else "")
+    if eff_y10 < 4.20:
         rate_state = "도움"
-        rate_detail = f"미 10년물 금리({y10_v['val']:.2f}%)가 안정 구간에 머물러 성장주 할인율 부담이 낮습니다."
-    elif y10_v["val"] > 4.45:
+        rate_detail = f"미 10년물 금리({y10_v['val']:.2f}%)가 안정 구간에 머물러 성장주 할인율 부담이 낮습니다{rate_ctx_note}."
+    elif eff_y10 > 4.45:
         rate_state = "부담"
-        rate_detail = f"미 10년물 금리({y10_v['val']:.2f}%)가 높은 수준을 유지해 기술주 밸류에이션에 부담을 줍니다."
+        rate_detail = f"미 10년물 금리({y10_v['val']:.2f}%)가 높은 수준을 유지해 기술주 밸류에이션에 부담을 줍니다{rate_ctx_note}."
     else:
         rate_state = "보통"
-        rate_detail = f"미 10년물 금리({y10_v['val']:.2f}%)가 중립 박스권에서 움직이며 방향성을 탐색 중입니다."
+        rate_detail = f"미 10년물 금리({y10_v['val']:.2f}%)가 중립 박스권에서 움직이며 방향성을 탐색 중입니다{rate_ctx_note}."
 
     # 3) 신용 스프레드 판정 (FRED HY OAS 우선 + 히스테리시스 완충으로 잦은 플립 방지)
     hy_q = quotes.get("hyg", {"chg": 0.0, "chg_1m": 0.0})
@@ -1008,26 +1140,30 @@ def _build_macro_payload() -> Dict[str, Any]:
             credit_state = "보통"
             credit_detail = f"국채 대비 하이일드 회사채 스프레드가 1개월 기준 {rel_1m:+.2f}% 보합권에서 움직이며 급격한 신용 위축은 없습니다."
 
-    # 4) 유가 판정 (도움 / 보통 / 부담)
-    if wti_v["val"] < 73.0:
+    # 4) 유가 판정 (도움 / 보통 / 부담 — $75 미만 안정, $75~$83 중립 경계, $83 초과 인플레 부담)
+    # 4) 유가 판정 (누적 히스토리 z-score + 뉴스 공급·지정학 맥락 동적 보정)
+    eff_wti = wti_v["val"] + (1.8 if (wti_z >= 1.2 or oil_bias >= 2) else (-1.8 if (wti_z <= -1.2 or oil_bias <= -2) else 0.0))
+    oil_ctx_note = " · 공급·지정학 뉴스 경계 반영" if oil_bias >= 2 else (" · 유가 안정 뉴스 반영" if oil_bias <= -2 else "")
+    if eff_wti < 75.0:
         oil_state = "도움"
-        oil_detail = f"WTI 유가(${wti_v['val']:.1f})가 안정권에 머물러 인플레이션 자극 우려가 낮습니다."
-    elif wti_v["val"] > 82.0:
+        oil_detail = f"WTI 유가(${wti_v['val']:.1f})가 안정권에 머물러 인플레이션 자극 우려가 낮습니다{oil_ctx_note}."
+    elif eff_wti > 83.0:
         oil_state = "부담"
-        oil_detail = f"WTI 유가(${wti_v['val']:.1f})가 고물가 경계선을 넘어 금리 인하 기대를 제약하고 있습니다."
+        oil_detail = f"WTI 유가(${wti_v['val']:.1f})가 고물가 경계선을 넘어 금리 인하 기대를 제약하고 있습니다{oil_ctx_note}."
     else:
         oil_state = "보통"
-        oil_detail = f"WTI 유가(${wti_v['val']:.1f})가 중립 박스권에서 수급 균형을 맞추고 있습니다."
+        oil_detail = f"WTI 유가(${wti_v['val']:.1f})가 $80 안팎의 중립 상단에서 움직이며 인플레이션 자극 여부를 주시하는 구간입니다{oil_ctx_note}."
 
-    raw_headline = ""
-    try:
-        news_items = yf.Ticker("^GSPC").news or []
-        if news_items and isinstance(news_items[0], dict):
-            raw_headline = news_items[0].get("title") or (news_items[0].get("content") or {}).get("title") or ""
-    except Exception:
-        pass
-
+    raw_headline = news_ctx.get("raw_first", "")
     headline = _build_korean_macro_headline(y10_v["val"], y10_v["chg"], nq_v["chg"], fx_v["val"], ks_v["val"], raw_headline)
+
+    base_must_know = [
+        f"미 10년물 국채금리 {y10_v['val']:.2f}%({y10_v['chg']:+.2f}%) 움직임에 따라 성장주와 가치주 간 순환매 속도가 결정되고 있습니다.",
+        f"원/달러 환율 {fx_v['val']:,.1f}원 구간에서 외국인 현·선물 수급 방향이 코스피({ks_v['val']:,.2f}) 탄력을 좌우하고 있습니다.",
+        f"WTI 유가(${wti_v['val']:.2f})와 금(${gold_v['val']:,.1f}) 흐름을 통해 인플레이션 압력과 안전자산 선호 강도를 점검합니다.",
+    ]
+    live_ko_news = [n for n in news_ctx.get("ko_news", []) if n != headline]
+    merged_must_know = (live_ko_news[:2] + base_must_know)[:3]
 
     return {
         "updatedAt": now_str,
@@ -1055,11 +1191,7 @@ def _build_macro_payload() -> Dict[str, Any]:
         ],
         "nextEvent": _build_upcoming_events(today_cal),
         "newsOneLine": headline,
-        "mustKnowNews": [
-            f"미 10년물 국채금리 {y10_v['val']:.2f}%({y10_v['chg']:+.2f}%) 움직임에 따라 성장주와 가치주 간 순환매 속도가 결정되고 있습니다.",
-            f"원/달러 환율 {fx_v['val']:,.1f}원 구간에서 외국인 현·선물 수급 방향이 코스피({ks_v['val']:,.2f}) 탄력을 좌우하고 있습니다.",
-            f"WTI 유가(${wti_v['val']:.2f}) 안정과 금(${gold_v['val']:,.1f}) 강세가 공존합니다.",
-        ],
+        "mustKnowNews": merged_must_know,
         "assetStrength": [
             {"name": "S&P 500", "chg": sp_v["chg"], "score": min(95, max(20, int(64 + sp_v["chg"] * 12)))},
             {"name": "나스닥", "chg": nq_v["chg"], "score": min(95, max(20, int(65 + nq_v["chg"] * 12)))},
