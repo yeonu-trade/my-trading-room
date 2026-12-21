@@ -647,6 +647,7 @@
       activeTab: "MAIN",
       currency: "USD",
       strategy: "swing",
+      atrApplied: false,
       current: SAMPLE_STOCKS.NVDA,
       isMeeting: false,
       meetingTimer: null,
@@ -1327,6 +1328,12 @@
       entryEl.step = isUsd ? "0.1" : "100";
 
       const isSwing = state.strategy === "swing";
+      state.atrApplied = false;
+      const atrBtn = document.getElementById("applyAtrStopBtn");
+      if (atrBtn) {
+        atrBtn.textContent = "ATR 권장 손절 적용";
+        atrBtn.className = "px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-50 text-[#1E3A8A] border border-blue-200 hover:bg-blue-100 cursor-pointer";
+      }
       document.getElementById("tp1Input").value = isSwing ? 7.5 : 20.0;
       document.getElementById("tp2Input").value = isSwing ? 15.0 : 45.0;
       document.getElementById("slInput").value = isSwing ? 4.5 : 12.0;
@@ -1594,16 +1601,42 @@
     });
 
     document.getElementById("applyAtrStopBtn").addEventListener("click", () => {
+      const btn = document.getElementById("applyAtrStopBtn");
+      if (state.atrApplied) {
+        state.atrApplied = false;
+        const defaultSl = state.strategy === "swing" ? 4.5 : 12.0;
+        document.getElementById("slInput").value = defaultSl;
+        btn.textContent = "ATR 권장 손절 적용";
+        btn.className = "px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-50 text-[#1E3A8A] border border-blue-200 hover:bg-blue-100 cursor-pointer";
+        updateCalculator();
+        showBanner(`ATR 손절을 해제하고 기본 손절폭(-${defaultSl}%)으로 복구했습니다.`, "info");
+        return;
+      }
+
       const d = state.current;
       const fx = d.fxRate || 1353;
       const atrActive = state.currency === "USD"
         ? (d.market === "KR" ? d.atr / fx : d.atr)
         : (d.market === "KR" ? d.atr : d.atr * fx);
       const entry = Math.max(0.01, Number(document.getElementById("entryInput").value) || 0.01);
-      const pct = Number((((atrActive * 1.5) / entry) * 100).toFixed(1));
+      const mult = state.strategy === "swing" ? 1.0 : 1.5;
+      const pct = Number((((atrActive * mult) / entry) * 100).toFixed(1));
+      state.atrApplied = true;
       document.getElementById("slInput").value = pct;
+      btn.textContent = `✓ ATR 손절 적용 중 (-${pct}%)`;
+      btn.className = "px-3 py-1.5 rounded-lg text-xs font-extrabold bg-[#1E3A8A] text-white border border-[#1E3A8A] hover:bg-blue-800 cursor-pointer";
       updateCalculator();
-      showBanner(`ATR 1.5배 권장 손절폭(-${pct}%)을 적용했습니다.`, "info");
+      const modeLabel = state.strategy === "swing" ? "단기 스윙용 ATR 1.0배" : "핵심 장투용 ATR 1.5배";
+      showBanner(`${modeLabel} 권장 손절폭(-${pct}%)을 적용했습니다. 다시 누르면 해제됩니다.`, "info");
+    });
+
+    document.getElementById("slInput").addEventListener("input", () => {
+      if (state.atrApplied) {
+        state.atrApplied = false;
+        const btn = document.getElementById("applyAtrStopBtn");
+        btn.textContent = "ATR 권장 손절 적용";
+        btn.className = "px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-50 text-[#1E3A8A] border border-blue-200 hover:bg-blue-100 cursor-pointer";
+      }
     });
 
     ["investInput", "entryInput", "splitSlider", "tp1Input", "tp2Input", "slInput", "trailTriggerInput", "trailOffsetInput"].forEach((id) => {
