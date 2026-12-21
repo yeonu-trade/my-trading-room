@@ -115,7 +115,7 @@
         </form>
       </div>
 
-      <!-- 2행: 빠른 티커 칩 + 통화 / 전략 토글 -->
+      <!-- 2행: 빠른 티커 칩 + AI 학습 / 통화 / 전략 토글 -->
       <div class="flex items-center justify-between gap-3 pt-2 border-t border-slate-200">
         <div id="quickChips" class="flex items-center gap-1.5"></div>
 
@@ -249,7 +249,7 @@
       <div id="inbeomBriefingCard" class="bg-white border-2 border-emerald-300 rounded-2xl p-4 shadow-sm"></div>
       <div id="preTradeStrip" class="grid grid-cols-3 gap-3 text-xs"></div>
 
-      <!-- ② 보유 종목(포트폴리오) & 섹터 비중 경고 (접이식 바) -->
+      <!-- 보유 종목(포트폴리오) & 섹터 비중 경고 (접이식 바) -->
       <details class="bg-white border border-slate-300 rounded-2xl shadow-sm group">
         <summary class="px-4 py-3 cursor-pointer flex items-center justify-between text-xs font-extrabold text-slate-900 select-none">
           <span>💼 내 보유 종목(포트폴리오) &amp; 비중 경고</span>
@@ -369,7 +369,7 @@
             </span>
             <h2 class="text-lg font-black text-slate-900">종목발굴룸 — 스카우트 팀장 종합 스크리너</h2>
           </div>
-          <p class="text-xs text-slate-500 mt-1">추세·패턴 스캐너 · 뉴스·펀더멘털 봇 · 수급·거래량 봇 합산 점수</p>
+          <p class="text-xs text-slate-500 mt-1">추세·패턴 스캐너 · 뉴스·펀더멘털 봇 · 수급·거래량 봇 합산 점수 (다우30 · S&amp;P500 · 국내 주도주 45종목)</p>
         </div>
         <div class="flex items-center gap-2">
           <button id="liveScanBtn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-indigo-600 text-white hover:bg-indigo-700 cursor-pointer shadow-sm">
@@ -409,9 +409,12 @@
 
   <script>
     // =========================================================================
-    // 1. 내장 샘플 데이터 & 기본 상태 (오프라인/미리보기 및 초기 로딩용)
+    // 1. 내장 샘플 데이터 + 20초 메모리 TTL 캐시
     // =========================================================================
     const QUICK_TICKERS = ["NVDA", "AVGO", "MSFT", "PLTR", "QLD", "SOXX", "005930", "000660"];
+    const CACHE_TTL_MS = 20000;
+    const apiCache = new Map();
+    const npcPos = {};
 
     const SAMPLE_STOCKS = {
       NVDA: {
@@ -640,18 +643,14 @@
       }
     };
 
-    const CACHE_TTL_MS = 20000;
-    const apiCache = new Map();
-    const npcPos = {};
-
     const state = {
-      current: SAMPLE_STOCKS.NVDA,
+      activeTab: "MAIN",
       currency: "USD",
       strategy: "swing",
-      activeTab: "MAIN",
+      current: SAMPLE_STOCKS.NVDA,
       isMeeting: false,
-      npcLoopTimer: null,
       meetingTimer: null,
+      npcLoopTimer: null,
       filterMarket: "ALL",
       filterFit: "ALL",
       filterVerdict: "편입 후보",
@@ -659,155 +658,178 @@
     };
 
     // =========================================================================
-    // 2. 공통 포맷터 & 배지 헬퍼
+    // 2. 공통 유틸
     // =========================================================================
-    function fmtMoney(val, stockObj = state.current, targetCurr = state.currency) {
-      const num = Number(val);
-      if (!Number.isFinite(num)) return "-";
-      const fx = (stockObj && stockObj.fxRate) || 1353;
-      const isKrStock = (stockObj && stockObj.market) === "KR";
-      if (targetCurr === "USD") {
-        const usd = isKrStock ? num / fx : num;
-        return "$" + usd.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      } else {
-        const krw = isKrStock ? Math.round(num) : Math.round(num * fx);
-        return krw.toLocaleString("ko-KR") + "원";
-      }
-    }
-
-    function fmtActive(val) {
-      const num = Number(val);
-      if (!Number.isFinite(num)) return "-";
-      if (state.currency === "USD") {
-        return "$" + num.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      }
-      return Math.round(num).toLocaleString("ko-KR") + "원";
-    }
-
     function verdictBadgeCls(v) {
-      if (v === "통과" || v === "진입 적합" || v === "편입 후보") {
-        return "bg-emerald-50 text-emerald-800 border-emerald-300";
-      }
-      if (v === "주의" || v === "분할 대기" || v === "관망") {
-        return "bg-amber-50 text-amber-800 border-amber-300";
-      }
+      if (v === "통과" || v === "진입 적합" || v === "편입 후보") return "bg-emerald-50 text-emerald-800 border-emerald-300";
+      if (v === "주의" || v === "분할 대기" || v === "관망") return "bg-amber-50 text-amber-800 border-amber-300";
       return "bg-rose-50 text-rose-800 border-rose-300";
     }
-
     function verdictDotCls(v) {
       if (v === "통과" || v === "진입 적합" || v === "편입 후보") return "bg-emerald-500";
       if (v === "주의" || v === "분할 대기" || v === "관망") return "bg-amber-500";
       return "bg-rose-500";
     }
-
-    function showBanner(msg, type = "info") {
-      const wrap = document.getElementById("statusBanner");
+    function fmtMoney(val, stock = state.current, curr = state.currency) {
+      if (val == null || isNaN(val)) return "-";
+      const fx = stock.fxRate || 1353;
+      const isKr = stock.market === "KR";
+      if (curr === "USD") {
+        const usd = isKr ? val / fx : val;
+        return "$" + usd.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      }
+      const krw = isKr ? val : val * fx;
+      return Math.round(krw).toLocaleString("ko-KR") + "원";
+    }
+    function fmtActive(val) {
+      if (val == null || isNaN(val)) return "-";
+      if (state.currency === "USD") return "$" + Number(val).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return Math.round(val).toLocaleString("ko-KR") + "원";
+    }
+    function showBanner(msg, tone = "info") {
+      const box = document.getElementById("statusBanner");
       const inner = document.getElementById("statusBannerInner");
-      if (!wrap || !inner) return;
-      const styles = {
-        ok: "bg-emerald-50 border-emerald-300 text-emerald-900",
-        warn: "bg-amber-50 border-amber-300 text-amber-900",
-        info: "bg-blue-50 border-blue-300 text-[#1E3A8A]"
+      const tones = {
+        info: "bg-blue-50 text-[#1E3A8A] border-blue-200",
+        warn: "bg-amber-50 text-amber-900 border-amber-300",
+        ok: "bg-emerald-50 text-emerald-900 border-emerald-300"
       };
-      inner.className = `px-3.5 py-2 rounded-xl border text-xs font-bold flex items-center justify-between gap-2 ${styles[type] || styles.info}`;
+      inner.className = `px-3.5 py-2 rounded-xl border text-xs font-bold flex items-center justify-between gap-2 ${tones[tone] || tones.info}`;
       inner.innerHTML = `<span>${msg}</span><button type="button" onclick="document.getElementById('statusBanner').classList.add('hidden')" class="font-black opacity-70 hover:opacity-100 cursor-pointer">✕</button>`;
-      wrap.classList.remove("hidden");
+      box.classList.remove("hidden");
     }
 
     // =========================================================================
-    // 3. 귀여운 16x18 픽셀아트 캐릭터 SVG 빌더 (팀장별 고유 디자인 복원)
+    // 3. 원본 픽셀 아트 NPC SVG 100% 복원
+    //    (연우: 갈색 웨이브 단발·안경 없음·네이비 수트·핑크 리본·서류철 /
+    //     장웅: 헤드셋·화이트 셔츠·앰버 조끼 / 인범: 차콜 수트·에메랄드 넥타이·체크보드)
     // =========================================================================
-    function getPixelSVG(role, isLead, memberId) {
-      const styles = {
-        scouter: { hair: "#1E3A8A", outfit: isLead ? "#2563EB" : "#60A5FA", tie: "#FACC15" },
-        sniper: { hair: "#78350F", outfit: isLead ? "#D97706" : "#FBBF24", tie: "#1E293B" },
-        riskManager: { hair: "#064E3B", outfit: isLead ? "#059669" : "#34D399", tie: "#F87171" }
-      };
-      const s = styles[role] || styles.scouter;
-      const w = isLead ? 28 : 24;
-      const h = isLead ? 32 : 28;
+    function getPixelSVG(role, isLead) {
+      if (!isLead) {
+        const pal = {
+          scouter: { hair: "#64748B", tie: "#3B82F6", pants: "#334155" },
+          sniper: { hair: "#475569", tie: "#F59E0B", pants: "#334155" },
+          riskManager: { hair: "#3F3F46", tie: "#10B981", pants: "#334155" }
+        }[role] || { hair: "#64748B", tie: "#94A3B8", pants: "#334155" };
 
-      let customHead = "";
-      if (memberId === "yeonu") {
-        // 연우 팀장: 네이비 포니테일 + 지적인 안경 + 골드 핀
-        customHead = `
-          <rect x="4" y="1" width="8" height="3" fill="#1E3A8A" />
-          <rect x="3" y="2" width="2" height="5" fill="#1E3A8A" />
-          <rect x="11" y="2" width="2" height="5" fill="#1E3A8A" />
-          <rect x="1" y="3" width="2" height="4" fill="#2563EB" />
-          <rect x="10" y="1" width="2" height="1" fill="#FACC15" />
-          <rect x="4" y="4" width="8" height="5" fill="#FDE68A" />
-          <rect x="4.5" y="5.5" width="3" height="2.2" fill="none" stroke="#0F172A" stroke-width="0.6" />
-          <rect x="8.5" y="5.5" width="3" height="2.2" fill="none" stroke="#0F172A" stroke-width="0.6" />
-          <line x1="7.5" y1="6.5" x2="8.5" y2="6.5" stroke="#0F172A" stroke-width="0.6" />
-          <rect x="5.3" y="6" width="1.3" height="1.3" fill="#0F172A" class="pixel-eye" />
-          <rect x="9.3" y="6" width="1.3" height="1.3" fill="#0F172A" class="pixel-eye" />
-        `;
-      } else if (memberId === "jangung") {
-        // 장웅 팀장: 스파이크 헤어 + 트레이딩 헤드셋
-        customHead = `
-          <rect x="4" y="0" width="2" height="2" fill="#451A03" />
-          <rect x="7" y="0" width="2" height="2" fill="#451A03" />
-          <rect x="10" y="0" width="2" height="2" fill="#451A03" />
-          <rect x="4" y="1" width="8" height="3" fill="#78350F" />
-          <rect x="4" y="4" width="8" height="5" fill="#FDE68A" />
-          <rect x="2.5" y="4" width="1.5" height="3.5" fill="#0F172A" />
-          <rect x="12" y="4" width="1.5" height="3.5" fill="#0F172A" />
-          <rect x="11" y="7" width="2" height="1" fill="#F59E0B" />
-          <rect x="5" y="6" width="1.5" height="1.5" fill="#0F172A" class="pixel-eye" />
-          <rect x="9.5" y="6" width="1.5" height="1.5" fill="#0F172A" class="pixel-eye" />
-        `;
-      } else if (memberId === "inbeom") {
-        // 인범 팀장: 리스크 매니저 바이저 캡 + 진지한 눈썹
-        customHead = `
-          <rect x="4" y="1" width="8" height="2.5" fill="#064E3B" />
-          <rect x="3" y="3" width="11" height="1.2" fill="#10B981" />
-          <rect x="4" y="4" width="8" height="5" fill="#FDE68A" />
-          <rect x="4.5" y="5" width="2.5" height="0.8" fill="#064E3B" />
-          <rect x="9" y="5" width="2.5" height="0.8" fill="#064E3B" />
-          <rect x="5" y="6.2" width="1.5" height="1.5" fill="#0F172A" class="pixel-eye" />
-          <rect x="9.5" y="6.2" width="1.5" height="1.5" fill="#0F172A" class="pixel-eye" />
-        `;
-      } else {
-        // 서브 봇: 안테나/헤드밴드 귀여운 봇 스타일
-        customHead = `
-          <rect x="7.5" y="0" width="1" height="1.5" fill="#64748B" />
-          <circle cx="8" cy="0.6" r="0.9" fill="${s.tie}" />
-          <rect x="4" y="1.5" width="8" height="2.5" fill="${s.hair}" />
-          <rect x="4" y="4" width="8" height="5" fill="#FDE68A" />
-          <rect x="5" y="6" width="1.5" height="1.5" fill="#0F172A" class="pixel-eye" />
-          <rect x="9.5" y="6" width="1.5" height="1.5" fill="#0F172A" class="pixel-eye" />
-        `;
+        return `
+          <svg viewBox="0 0 28 32" class="w-6 h-7 overflow-visible npc-bob" shape-rendering="crispEdges">
+            <rect x="6" y="29" width="16" height="2" fill="rgba(0,0,0,0.35)" />
+            <rect x="8" y="3" width="12" height="4" fill="${pal.hair}" />
+            <rect x="7" y="5" width="14" height="3" fill="${pal.hair}" />
+            <rect x="8" y="8" width="12" height="7" fill="#FDE2C8" />
+            <rect x="10" y="10" width="2" height="2" fill="#0F172A" class="pixel-eye" />
+            <rect x="16" y="10" width="2" height="2" fill="#0F172A" class="pixel-eye" />
+            <rect x="9" y="12" width="2" height="1" fill="#FCA5A5" />
+            <rect x="17" y="12" width="2" height="1" fill="#FCA5A5" />
+            <rect x="13" y="13" width="2" height="1" fill="#92400E" />
+            <rect x="8" y="15" width="12" height="8" fill="#F8FAFC" />
+            <rect x="13" y="15" width="2" height="6" fill="${pal.tie}" />
+            <rect x="6" y="16" width="2" height="6" fill="#F8FAFC" />
+            <rect x="20" y="16" width="2" height="6" fill="#F8FAFC" />
+            <rect x="9" y="23" width="4" height="6" fill="${pal.pants}" class="pixel-leg-l" />
+            <rect x="15" y="23" width="4" height="6" fill="${pal.pants}" class="pixel-leg-r" />
+            <rect x="8" y="28" width="5" height="2" fill="#020617" class="pixel-leg-l" />
+            <rect x="15" y="28" width="5" height="2" fill="#020617" class="pixel-leg-r" />
+          </svg>`;
       }
 
+      if (role === "scouter") {
+        // 연우 팀장: 여성, 웨이브 단발, 안경 없음, 네이비 수트, 핑크 리본, 서류철
+        return `
+          <svg viewBox="0 0 32 34" class="w-9 h-10 overflow-visible npc-bob" shape-rendering="crispEdges">
+            <rect x="7" y="31" width="18" height="2" fill="rgba(0,0,0,0.4)" />
+            <rect x="7" y="2" width="18" height="4" fill="#5C3A21" />
+            <rect x="6" y="5" width="20" height="4" fill="#5C3A21" />
+            <rect x="9" y="3" width="6" height="1" fill="#8B5A2B" />
+            <rect x="5" y="8" width="3" height="9" fill="#5C3A21" />
+            <rect x="24" y="8" width="3" height="9" fill="#5C3A21" />
+            <rect x="8" y="7" width="16" height="9" fill="#FDE2C8" />
+            <rect x="8" y="7" width="4" height="2" fill="#5C3A21" />
+            <rect x="20" y="7" width="4" height="2" fill="#5C3A21" />
+            <rect x="11" y="10" width="2" height="3" fill="#0F172A" class="pixel-eye" />
+            <rect x="19" y="10" width="2" height="3" fill="#0F172A" class="pixel-eye" />
+            <rect x="11" y="10" width="1" height="1" fill="#FFFFFF" class="pixel-eye" />
+            <rect x="19" y="10" width="1" height="1" fill="#FFFFFF" class="pixel-eye" />
+            <rect x="9" y="13" width="2" height="1" fill="#FCA5A5" />
+            <rect x="21" y="13" width="2" height="1" fill="#FCA5A5" />
+            <rect x="14" y="13" width="4" height="1" fill="#BE123C" />
+            <rect x="8" y="16" width="16" height="8" fill="#1E3A8A" />
+            <rect x="12" y="16" width="8" height="6" fill="#FFFFFF" />
+            <rect x="14" y="17" width="4" height="2" fill="#EC4899" />
+            <rect x="5" y="16" width="3" height="6" fill="#1E3A8A" />
+            <rect x="24" y="16" width="3" height="6" fill="#1E3A8A" />
+            <rect x="22" y="19" width="7" height="6" fill="#B45309" />
+            <rect x="23" y="20" width="5" height="4" fill="#FEF3C7" />
+            <rect x="9" y="24" width="14" height="4" fill="#0F172A" />
+            <rect x="10" y="28" width="4" height="3" fill="#FDE2C8" class="pixel-leg-l" />
+            <rect x="18" y="28" width="4" height="3" fill="#FDE2C8" class="pixel-leg-r" />
+            <rect x="9" y="30" width="5" height="2" fill="#020617" class="pixel-leg-l" />
+            <rect x="18" y="30" width="5" height="2" fill="#020617" class="pixel-leg-r" />
+          </svg>`;
+      }
+
+      if (role === "sniper") {
+        // 장웅 팀장: 헤드셋, 화이트 셔츠, 앰버 조끼
+        return `
+          <svg viewBox="0 0 32 34" class="w-9 h-10 overflow-visible npc-bob" shape-rendering="crispEdges">
+            <rect x="7" y="31" width="18" height="2" fill="rgba(0,0,0,0.4)" />
+            <rect x="8" y="2" width="16" height="4" fill="#334155" />
+            <rect x="7" y="5" width="18" height="3" fill="#334155" />
+            <rect x="7" y="1" width="18" height="2" fill="#64748B" />
+            <rect x="5" y="7" width="3" height="6" fill="#F59E0B" />
+            <rect x="24" y="7" width="3" height="6" fill="#F59E0B" />
+            <rect x="8" y="7" width="16" height="9" fill="#FDE2C8" />
+            <rect x="10" y="9" width="3" height="3" fill="#0F172A" class="pixel-eye" />
+            <rect x="19" y="9" width="3" height="3" fill="#0F172A" class="pixel-eye" />
+            <rect x="10" y="9" width="1" height="1" fill="#FEF08A" class="pixel-eye" />
+            <rect x="19" y="9" width="1" height="1" fill="#FEF08A" class="pixel-eye" />
+            <rect x="14" y="13" width="4" height="1" fill="#92400E" />
+            <rect x="8" y="16" width="16" height="9" fill="#D97706" />
+            <rect x="12" y="16" width="8" height="4" fill="#FFFFFF" />
+            <rect x="15" y="17" width="2" height="6" fill="#B45309" />
+            <rect x="5" y="16" width="3" height="7" fill="#FFFFFF" />
+            <rect x="24" y="16" width="3" height="7" fill="#FFFFFF" />
+            <rect x="9" y="25" width="5" height="6" fill="#475569" class="pixel-leg-l" />
+            <rect x="18" y="25" width="5" height="6" fill="#475569" class="pixel-leg-r" />
+            <rect x="8" y="30" width="6" height="2" fill="#020617" class="pixel-leg-l" />
+            <rect x="18" y="30" width="6" height="2" fill="#020617" class="pixel-leg-r" />
+          </svg>`;
+      }
+
+      // 인범 팀장: 차콜 수트, 에메랄드 넥타이, 체크보드
       return `
-        <svg width="${w}" height="${h}" viewBox="0 0 16 18" shape-rendering="crispEdges" class="drop-shadow-sm">
-          <ellipse cx="8" cy="17" rx="5.5" ry="1.1" fill="rgba(15,23,42,0.18)" />
-          <g class="npc-bob">
-            ${customHead}
-            <!-- 상의 -->
-            <rect x="3" y="9" width="10" height="5" fill="${s.outfit}" />
-            <rect x="7" y="9" width="2" height="4" fill="${s.tie}" />
-            <!-- 양팔 -->
-            <rect x="1.5" y="9.5" width="1.5" height="4" fill="#FDE68A" />
-            <rect x="13" y="9.5" width="1.5" height="4" fill="#FDE68A" />
-          </g>
-          <!-- 다리 -->
-          <rect x="4.5" y="14" width="2.5" height="3" fill="#1E293B" class="pixel-leg-l" />
-          <rect x="9" y="14" width="2.5" height="3" fill="#1E293B" class="pixel-leg-r" />
-        </svg>
-      `;
+        <svg viewBox="0 0 32 34" class="w-9 h-10 overflow-visible npc-bob" shape-rendering="crispEdges">
+          <rect x="7" y="31" width="18" height="2" fill="rgba(0,0,0,0.4)" />
+          <rect x="8" y="2" width="16" height="4" fill="#27272A" />
+          <rect x="7" y="5" width="18" height="3" fill="#27272A" />
+          <rect x="8" y="7" width="16" height="9" fill="#FDE2C8" />
+          <rect x="10" y="10" width="2" height="2" fill="#0F172A" class="pixel-eye" />
+          <rect x="20" y="10" width="2" height="2" fill="#0F172A" class="pixel-eye" />
+          <rect x="14" y="13" width="4" height="1" fill="#92400E" />
+          <rect x="8" y="16" width="16" height="9" fill="#475569" />
+          <rect x="12" y="16" width="8" height="6" fill="#FFFFFF" />
+          <rect x="15" y="17" width="2" height="6" fill="#10B981" />
+          <rect x="5" y="16" width="3" height="7" fill="#475569" />
+          <rect x="24" y="16" width="3" height="7" fill="#475569" />
+          <rect x="22" y="18" width="7" height="7" fill="#047857" />
+          <rect x="23" y="19" width="5" height="5" fill="#34D399" />
+          <rect x="9" y="25" width="5" height="6" fill="#334155" class="pixel-leg-l" />
+          <rect x="18" y="25" width="5" height="6" fill="#334155" class="pixel-leg-r" />
+          <rect x="8" y="30" width="6" height="2" fill="#020617" class="pixel-leg-l" />
+          <rect x="18" y="30" width="6" height="2" fill="#020617" class="pixel-leg-r" />
+        </svg>`;
     }
 
     // =========================================================================
-    // 4. 1F 통유리 부스 구성 (말풍선 포함 상단 헤더·가구와 0px 겹침 보장: y 78%~95%)
+    // 4. 1F 통유리 부스 구성 (원본 좌표 복원 + z-index 1~10으로 z-50 헤더 하단 유지)
     // =========================================================================
     const BOOTH_SPOTS = {
-      deskL: { x: 20, y: 95, line: "모니터 확인" },
-      deskR: { x: 80, y: 95, line: "지표 점검" },
-      coffee: { x: 22, y: 78, line: "☕ 한잔!" },
-      files: { x: 78, y: 78, line: "📄 서류!" },
-      board: { x: 50, y: 78, line: "회의 체크" }
+      deskL: { x: 20, y: 84, line: "모니터 확인" },
+      deskR: { x: 80, y: 84, line: "지표 점검" },
+      coffee: { x: 14, y: 42, line: "☕ 한잔!" },
+      files: { x: 86, y: 42, line: "📄 서류!" },
+      board: { x: 50, y: 31, line: "보드 체크" }
     };
 
     const BOOTH_CONFIG = [
@@ -815,28 +837,28 @@
         id: "b1", role: "scouter", code: "BOOTH 01", title: "① 연우 팀장 · 펀더멘털", verdictKey: "yeonu",
         accent: "border-blue-500/40",
         members: [
-          { id: "yeonu", name: "연우", isLead: true, meet: { x: 50, y: 78 }, huddle: "실적·뉴스 요약!", spots: ["deskL", "coffee", "board", "files"], lines: ["뉴스 요약", "☕ 한잔!", "공매도 체크", "📄 서류!"] },
-          { id: "finnhub", name: "뉴스 봇", isLead: false, meet: { x: 24, y: 90 }, huddle: "헤드라인!", spots: ["files", "deskR", "board"], lines: ["📄 리포트", "속보 수집", "보드 체크"] },
-          { id: "asset2", name: "자산제곱", isLead: false, meet: { x: 76, y: 90 }, huddle: "원칙 대조!", spots: ["deskR", "coffee", "files"], lines: ["원칙 체크", "☕ 휴식", "📄 정리"] }
+          { id: "yeonu", name: "연우", isLead: true, meet: { x: 50, y: 44 }, huddle: "실적·뉴스 요약!", spots: ["deskL", "coffee", "board", "files"], lines: ["뉴스 요약", "☕ 한잔!", "공매도 체크", "📄 서류!"] },
+          { id: "finnhub", name: "뉴스 봇", isLead: false, meet: { x: 29, y: 66 }, huddle: "헤드라인!", spots: ["files", "deskR", "board"], lines: ["📄 리포트", "속보 수집", "보드 체크"] },
+          { id: "asset2", name: "자산제곱", isLead: false, meet: { x: 71, y: 66 }, huddle: "원칙 대조!", spots: ["deskR", "coffee", "files"], lines: ["원칙 체크", "☕ 휴식", "📄 정리"] }
         ]
       },
       {
         id: "b2", role: "sniper", code: "BOOTH 02", title: "② 장웅 팀장 · 차트/패턴", verdictKey: "jangung",
         accent: "border-amber-500/40",
         members: [
-          { id: "jangung", name: "장웅", isLead: true, meet: { x: 50, y: 78 }, huddle: "추세·수급 회의!", spots: ["deskL", "board", "coffee"], lines: ["WMA 점검", "보드 체크", "☕ 한잔!"] },
-          { id: "pattern", name: "패턴 분석", isLead: false, meet: { x: 20, y: 88 }, huddle: "패턴 확인!", spots: ["board", "deskL", "files"], lines: ["VCP 축소", "캔들 체크", "📄 저장"] },
-          { id: "supply", name: "수급 봇", isLead: false, meet: { x: 80, y: 88 }, huddle: "거래량 체크", spots: ["deskR", "coffee", "board"], lines: ["RVOL 확인", "☕ 한잔!", "수급 체크"] },
-          { id: "miner", name: "미너비니", isLead: false, meet: { x: 50, y: 95 }, huddle: "원칙 검증", spots: ["files", "board", "deskR"], lines: ["📄 SEPA", "20WMA!", "원칙 체크"] }
+          { id: "jangung", name: "장웅", isLead: true, meet: { x: 50, y: 44 }, huddle: "추세·수급 회의!", spots: ["deskL", "board", "coffee"], lines: ["WMA 점검", "보드 체크", "☕ 한잔!"] },
+          { id: "pattern", name: "패턴 분석", isLead: false, meet: { x: 24, y: 65 }, huddle: "패턴 확인!", spots: ["board", "deskL", "files"], lines: ["VCP 축소", "캔들 체크", "📄 저장"] },
+          { id: "supply", name: "수급 봇", isLead: false, meet: { x: 76, y: 65 }, huddle: "거래량 체크", spots: ["deskR", "coffee", "board"], lines: ["RVOL 확인", "☕ 한잔!", "수급 체크"] },
+          { id: "miner", name: "미너비니", isLead: false, meet: { x: 50, y: 84 }, huddle: "원칙 검증", spots: ["files", "board", "deskR"], lines: ["📄 SEPA", "20WMA!", "원칙 체크"] }
         ]
       },
       {
         id: "b3", role: "riskManager", code: "BOOTH 03", title: "③ 인범 팀장 · 리스크/집행", verdictKey: "inbeom",
         accent: "border-emerald-500/40",
         members: [
-          { id: "inbeom", name: "인범", isLead: true, meet: { x: 50, y: 78 }, huddle: "진입 조건 확인!", spots: ["deskL", "coffee", "files", "board"], lines: ["손익비 계산", "☕ 한잔!", "📄 규칙", "ATR 체크"] },
-          { id: "cotbot", name: "COT 봇", isLead: false, meet: { x: 24, y: 90 }, huddle: "수급 확인", spots: ["board", "deskL", "coffee"], lines: ["기관 포지션", "보드 체크", "☕ 대기"] },
-          { id: "auto", name: "자동주문봇", isLead: false, meet: { x: 76, y: 90 }, huddle: "스탑 세팅", spots: ["deskR", "files", "coffee"], lines: ["스탑 대기", "📄 감시", "☕ 대기"] }
+          { id: "inbeom", name: "인범", isLead: true, meet: { x: 50, y: 44 }, huddle: "진입 조건 확인!", spots: ["deskL", "coffee", "files", "board"], lines: ["손익비 계산", "☕ 한잔!", "📄 규칙", "ATR 체크"] },
+          { id: "cotbot", name: "COT 봇", isLead: false, meet: { x: 30, y: 70 }, huddle: "수급 확인", spots: ["board", "deskL", "coffee"], lines: ["기관 포지션", "보드 체크", "☕ 대기"] },
+          { id: "auto", name: "자동주문봇", isLead: false, meet: { x: 70, y: 70 }, huddle: "스탑 세팅", spots: ["deskR", "files", "coffee"], lines: ["스탑 대기", "📄 감시", "☕ 대기"] }
         ]
       }
     ];
@@ -853,7 +875,7 @@
           npcPos[m.id] = { x: pt.x, y: pt.y, idx: i % m.spots.length };
 
           return `
-            <div id="npc-wrap-${m.id}" class="npc-node" style="left:${pt.x}%; top:${pt.y}%; transition: left 2.8s ease-in-out, top 2.8s ease-in-out; z-index:${Math.round(pt.y)};">
+            <div id="npc-wrap-${m.id}" class="npc-node" style="left:${pt.x}%; top:${pt.y}%; transition: left 2.8s ease-in-out, top 2.8s ease-in-out; z-index:${Math.max(1, Math.round(pt.y / 10))};">
               <div class="flex flex-col items-center relative">
                 <span
                   id="npc-bubble-${m.id}"
@@ -862,7 +884,7 @@
                   ${m.lines[0]}
                 </span>
                 <div id="npc-flip-${m.id}" class="npc-flip">
-                  ${getPixelSVG(b.role, m.isLead, m.id)}
+                  ${getPixelSVG(b.role, m.isLead)}
                 </div>
                 <span class="px-1 rounded bg-white/90 border border-slate-200 text-[9px] ${m.isLead ? "font-black text-slate-900" : "font-bold text-slate-600"} whitespace-nowrap mt-0.5">
                   ${m.name}
@@ -873,8 +895,8 @@
         }).join("");
 
         return `
-          <div class="relative h-64 rounded-xl border-2 border-slate-300 pixel-dark-grid glass-sheen overflow-hidden shadow-inner">
-            <div class="flex items-center justify-between gap-1 px-3 pt-2 relative z-20 bg-white/85 backdrop-blur-[1px] pb-1.5 border-b border-slate-200/70">
+          <div class="relative h-56 rounded-xl border-2 border-slate-300 pixel-dark-grid glass-sheen overflow-hidden shadow-inner">
+            <div class="flex items-center justify-between gap-1 px-3 pt-2 relative z-10">
               <div>
                 <div class="text-[9px] font-mono font-bold text-slate-400 leading-none">${b.code}</div>
                 <div class="text-[11px] font-black text-slate-900 mt-0.5">${b.title}</div>
@@ -886,29 +908,29 @@
             </div>
 
             <!-- 화이트보드 (상단 중앙) -->
-            <div class="absolute top-12 left-1/2 -translate-x-1/2 w-14 h-5 bg-white border border-slate-400 rounded-[2px] shadow-sm flex items-end justify-around px-1.5 pb-0.5">
+            <div class="absolute top-10 left-1/2 -translate-x-1/2 w-14 h-5 bg-white border border-slate-400 rounded-[2px] shadow-sm flex items-end justify-around px-1.5 pb-0.5">
               <span class="w-1.5 h-2 bg-blue-500"></span>
               <span class="w-1.5 h-3 bg-emerald-500"></span>
               <span class="w-1.5 h-2.5 bg-amber-500"></span>
             </div>
 
-            <!-- 커피머신 (좌상단 벽면) -->
-            <div class="absolute top-12 left-3 flex flex-col items-center">
+            <!-- 커피머신 (좌상) -->
+            <div class="absolute top-[36%] left-3 flex flex-col items-center">
               <span class="text-sm leading-none" title="커피머신">☕</span>
               <span class="w-6 h-2.5 bg-stone-300 border border-stone-400 rounded-[1px]"></span>
             </div>
 
-            <!-- 서류함 (우상단 벽면) -->
-            <div class="absolute top-12 right-3 flex flex-col items-center">
+            <!-- 서류함 (우상) -->
+            <div class="absolute top-[36%] right-3 flex flex-col items-center">
               <span class="text-sm leading-none" title="서류함">📄</span>
               <span class="w-6 h-2.5 bg-slate-200 border border-slate-400 rounded-[1px]"></span>
             </div>
 
-            <!-- 소회의 테이블 (중앙 하단) -->
-            <div class="absolute left-1/2 top-[76%] -translate-x-1/2 -translate-y-1/2 w-28 h-9 rounded-lg bg-amber-200/80 border-2 border-amber-800/40 shadow-sm flex items-center justify-around px-2.5">
-              <span class="w-5 h-3 bg-slate-800 border border-slate-900 rounded-[1px]"></span>
+            <!-- 소회의 테이블 (중앙) -->
+            <div class="absolute left-1/2 top-[56%] -translate-x-1/2 -translate-y-1/2 w-28 h-10 rounded-lg bg-amber-200/80 border-2 border-amber-800/40 shadow-sm flex items-center justify-around px-2.5">
+              <span class="w-5 h-3.5 bg-slate-800 border border-slate-900 rounded-[1px]"></span>
               <span class="w-2.5 h-2.5 rounded-full bg-white border border-amber-900/40"></span>
-              <span class="w-4 h-3.5 bg-white border border-slate-300 rounded-[1px]"></span>
+              <span class="w-4 h-4 bg-white border border-slate-300 rounded-[1px]"></span>
             </div>
 
             <!-- 좌·우 책상/모니터 -->
@@ -919,7 +941,7 @@
               <span class="w-6 h-2 bg-slate-800 rounded-[1px]"></span>
             </div>
 
-            <!-- NPC 레이어 -->
+            <!-- NPC 레이어 (z-index 1~10으로 z-50 고정 헤더 아래 유지) -->
             <div class="absolute inset-0 pointer-events-none">${membersHtml}</div>
           </div>
         `;
@@ -979,7 +1001,7 @@
           wrap.classList.add("npc-walking");
           wrap.style.left = `${tx}%`;
           wrap.style.top = `${ty}%`;
-          wrap.style.zIndex = Math.round(ty);
+          wrap.style.zIndex = Math.max(1, Math.round(ty / 10));
 
           if (bubble) {
             bubble.textContent = txt;
