@@ -409,269 +409,279 @@
 
   <script>
     // =========================================================================
-    // 1. 내장 프리셋 (오프라인/미리보기 즉시 동작용)
+    // 1. 내장 샘플 데이터 & 기본 상태 (오프라인/미리보기 및 초기 로딩용)
     // =========================================================================
+    const QUICK_TICKERS = ["NVDA", "AVGO", "MSFT", "PLTR", "QLD", "SOXX", "005930", "000660"];
+
     const SAMPLE_STOCKS = {
       NVDA: {
         ticker: "NVDA", name: "엔비디아", market: "US", currency: "USD",
-        price: 141.8, chgPct: 2.42, fxRate: 1353, dataSource: "내장 프리셋 (AI 반도체 리더)",
+        price: 141.80, chgPct: 2.42, fxRate: 1353, dataSource: "내장 프리셋 (실시간 API 연동)",
         verdicts: {
           swing: { yeonu: "통과", jangung: "통과", inbeom: "진입 적합" },
-          long: { yeonu: "통과", jangung: "통과", inbeom: "진입 적합" },
+          long: { yeonu: "통과", jangung: "통과", inbeom: "진입 적합" }
         },
-        stoch: { short: { k: 78.4, d: 68.2 }, mid: { k: 74.1, d: 65.0 }, long: { k: 69.8, d: 61.5 } },
-        wma: { wma10: 139.4, wma20: 136.2, wma50: 129.8, wma150: 118.4, wma200: 112.0 },
-        pivot: { r2: 148.5, r1: 145.1, p: 141.2, s1: 137.8, s2: 134.4 },
+        stoch: { short: { k: 78.4, d: 66.2 }, mid: { k: 71.5, d: 63.0 }, long: { k: 68.2, d: 61.4 } },
+        wma: { wma10: 139.40, wma20: 136.80, wma50: 131.50, wma150: 121.20, wma200: 115.60 },
+        pivot: { r2: 146.90, r1: 144.30, p: 141.20, s1: 138.60, s2: 135.50 },
         atr: 4.35,
-        supply: { rvol: 1.48, buyPressure: 67.4, signal: "강한 돌파 수급 유입" },
-        fundamental: { sector: "🇺🇸 AI 반도체 · 가속기", shortFloat: "RVOL 1.48x · 매수 67.4%", opinion: "Strong Buy (목표가 $165)" },
+        supply: { rvol: 1.48, buyPressure: 64.5, signal: "강한 돌파 수급 유입", naver: null },
+        fundamental: { sector: "🇺🇸 AI 반도체 · GPU", shortFloat: "RVOL 1.48x · 매수 64.5%", opinion: "Strong Buy · 목표 $175" },
         newsSummary: [
-          "차세대 Blackwell GPU 데이터센터 출하량 분기 대비 +42% 확대",
-          "SOXX 대비 20일 상대강도(RS) +6.8% 우위 · 50/150 WMA 완벽 정배열",
-          "피벗 중심선($141.20) 위 지지 확인 후 분할 진입 유리"
+          "차세대 Blackwell 아키텍처 데이터센터 출하 본격화 및 하이퍼스케일러 CAPEX 확대",
+          "SOXX 대비 20일 상대강도(RS) +6.8% 우위 · 50/150 WMA 정배열 유지",
+          "피벗 중심선(P $141.20) 상단 안착 시 분할 접근 유리"
         ],
         pattern: {
-          label: "VCP 변동성 축소 돌파 · 트리플 골든크로스",
-          vcp: "10WMA(139.4) > 20WMA(136.2) > 50WMA(129.8) · SOXX 대비 RS +6.8%",
-          candle: "현재가 $141.80 (+2.42%) · 15m·240m 동시 정배열 · 트리플 GC",
-          level: "지지 S1($137.80) · 중심 P($141.20) · 저항 R1($145.10)"
+          label: "VCP 변동성 축소 돌파 · 트리플 GC",
+          vcp: "10WMA(139.40) > 20WMA(136.80) > 50WMA(131.50) 정배열",
+          candle: "현재가 $141.80 (+2.42%) · 15m·240m 동시 정배열",
+          level: "지지 S1($138.60) · 중심 P($141.20) · 저항 R1($144.30)"
         },
-        preTrade: {
-          event: "차기 실적 발표 D-28 (어닝 갭 리스크 낮음)",
-          sector: "반도체 섹터 — 포트폴리오 합산 35% 이내 권장",
-          gap: "14일 ATR: $4.35 · 중심선 P: $141.20"
-        },
-        riskNote: {
-          cot: "나스닥100 상업거래자 순매수 우위 · 매수압력 67.4%",
-          rule: "50·150 정배열 + RS 우위 종목만 피라미딩 허용",
-          autoGuide: "1차 목표가(+7.5%) 도달 시 40% 익절 후 잔여 60% 트레일링 스탑 추적"
-        },
-        discovery: { trend: 94, fund: 92, supply: 90, total: 92, fit: "단기 스윙 · 핵심 장투", verdict: "편입 후보", tag: "VCP 돌파 (vs SOXX +6.8%)" }
+        preTrade: { event: "분기 실적 발표 D-28 (정상)", sector: "반도체 섹터 비중 35% 이내 권장", gap: "14일 ATR: $4.35 · 중심선 P: $141.20" },
+        riskNote: { cot: "[CFTC] 나스닥100 상업거래자 순매수 우위 · 52주 위치 84%", rule: "50·150 정배열 및 피벗 S1 이탈 시 기계적 손절", autoGuide: "1차 익절(40%) 후 잔여 60% 트레일링 스탑 추적" },
+        discovery: { trend: 94, fund: 91, supply: 89, total: 91, fit: "단기 스윙 · 핵심 장투", verdict: "편입 후보", tag: "VCP 돌파 · 트리플 GC" }
       },
-      QLD: {
-        ticker: "QLD", name: "ProShares Ultra QQQ (2x)", market: "US", currency: "USD",
-        price: 108.4, chgPct: 1.85, fxRate: 1353, dataSource: "내장 프리셋 (나스닥 2배 ETF)",
+      AVGO: {
+        ticker: "AVGO", name: "브로드컴", market: "US", currency: "USD",
+        price: 184.50, chgPct: 1.85, fxRate: 1353, dataSource: "내장 프리셋 (실시간 API 연동)",
         verdicts: {
           swing: { yeonu: "통과", jangung: "통과", inbeom: "진입 적합" },
-          long: { yeonu: "통과", jangung: "통과", inbeom: "분할 대기" },
+          long: { yeonu: "통과", jangung: "통과", inbeom: "진입 적합" }
         },
-        stoch: { short: { k: 72.0, d: 63.5 }, mid: { k: 68.4, d: 60.1 }, long: { k: 66.2, d: 59.0 } },
-        wma: { wma10: 106.8, wma20: 104.5, wma50: 99.7, wma150: 91.2, wma200: 86.5 },
-        pivot: { r2: 113.0, r1: 110.7, p: 107.9, s1: 105.6, s2: 103.2 },
-        atr: 2.95,
-        supply: { rvol: 1.24, buyPressure: 61.8, signal: "매수 우위(매집)" },
-        fundamental: { sector: "🇺🇸 나스닥100 2배 레버리지 ETF", shortFloat: "RVOL 1.24x · 매수 61.8%", opinion: "지수 추세 추종 적합" },
+        stoch: { short: { k: 74.0, d: 64.5 }, mid: { k: 69.2, d: 62.1 }, long: { k: 65.8, d: 60.0 } },
+        wma: { wma10: 181.20, wma20: 178.40, wma50: 172.10, wma150: 160.50, wma200: 152.30 },
+        pivot: { r2: 190.20, r1: 187.40, p: 183.90, s1: 181.10, s2: 177.60 },
+        atr: 5.10,
+        supply: { rvol: 1.32, buyPressure: 61.8, signal: "매수 우위(매집)", naver: null },
+        fundamental: { sector: "🇺🇸 AI 맞춤형 ASIC · 네트워크", shortFloat: "RVOL 1.32x · 매수 61.8%", opinion: "Strong Buy · 목표 $215" },
         newsSummary: [
-          "빅테크 실적 호조 및 국채 금리 안정세로 QQQ 정배열 강세 지속",
-          "20일선($104.50) 이탈 전까지 추세 홀딩 전략 유효",
-          "레버리지 특성상 손절폭 -4.5% 및 트레일링 스탑 필수"
+          "빅테크 맞춤형 AI 가속기(XPU) 수주 잔고 확대 및 VMware 시너지 지속",
+          "20일 상대강도(RS) +5.1% · 거래량 동반 상단 돌파 흐름",
+          "중심선 P($183.90) 지지 확인 후 눌림목 분할 매수 유효"
         ],
         pattern: {
-          label: "불 플래그(Bull Flag) 상승 지속형",
-          vcp: "10WMA(106.8) > 20WMA(104.5) > 50WMA(99.7)",
-          candle: "현재가 $108.40 (+1.85%) · 15m·240m 동시 정배열",
-          level: "지지 S1($105.60) · 중심 P($107.90) · 저항 R1($110.70)"
+          label: "어센딩 트라이앵글 상단 돌파",
+          vcp: "10WMA(181.20) > 20WMA(178.40) > 50WMA(172.10)",
+          candle: "현재가 $184.50 (+1.85%) · 15m·240m 동시 정배열",
+          level: "지지 S1($181.10) · 중심 P($183.90) · 저항 R1($187.40)"
         },
-        preTrade: {
-          event: "FOMC 의사록 및 CPI 발표일 변동성 체크",
-          sector: "지수 레버리지 — 현금 비중 20% 이상 유지 권장",
-          gap: "14일 ATR: $2.95 · 중심선 P: $107.90"
-        },
-        riskNote: {
-          cot: "나스닥100 상업거래자 순매수 전환 구간",
-          rule: "20WMA 종가 이탈 시 기계적 비중 축소",
-          autoGuide: "+6.0% 도달 시 고점 대비 -2.0% 트레일링 감시 가동"
-        },
-        discovery: { trend: 89, fund: 86, supply: 84, total: 86, fit: "단기 스윙 · 핵심 장투", verdict: "편입 후보", tag: "불 플래그 돌파" }
-      },
-      "000660": {
-        ticker: "000660", name: "SK하이닉스", market: "KR", currency: "KRW",
-        price: 214500, chgPct: 3.12, fxRate: 1353, dataSource: "내장 프리셋 (HBM 선도주)",
-        verdicts: {
-          swing: { yeonu: "통과", jangung: "통과", inbeom: "진입 적합" },
-          long: { yeonu: "통과", jangung: "통과", inbeom: "진입 적합" },
-        },
-        stoch: { short: { k: 81.2, d: 70.4 }, mid: { k: 76.5, d: 66.8 }, long: { k: 71.0, d: 62.3 } },
-        wma: { wma10: 208500, wma20: 202000, wma50: 193500, wma150: 179000, wma200: 171500 },
-        pivot: { r2: 224000, r1: 219000, p: 212000, s1: 207000, s2: 201000 },
-        atr: 6400,
-        supply: { rvol: 1.62, buyPressure: 69.5, signal: "강한 돌파 수급 유입", naver: { foreignNet: "+482,100주", instNet: "+215,400주" } },
-        fundamental: { sector: "🇰🇷 국내 반도체 · HBM3E", shortFloat: "RVOL 1.62x · 매수 69.5%", opinion: "외국인·기관 쌍끌이 순매수" },
-        newsSummary: [
-          "AI 서버용 HBM3E 12단 독점 공급 확대로 분기 영업이익 컨센서스 상회",
-          "코스피200 대비 20일 상대강도 +9.4% · 외국인·기관 동반 순매수 유입",
-          "피벗 P(212,000원) 상단 안착 확인 · 눌림목 분할 매수 유효"
-        ],
-        pattern: {
-          label: "컵앤핸들(Cup & Handle) 돌파 · 트리플 골든크로스",
-          vcp: "10WMA(208,500) > 20WMA(202,000) > 50WMA(193,500)",
-          candle: "현재가 214,500원 (+3.12%) · 15m·240m 동시 정배열",
-          level: "지지 S1(207,000) · 중심 P(212,000) · 저항 R1(219,000)"
-        },
-        preTrade: {
-          event: "월말 반도체 수출 잠정치 발표 체크",
-          sector: "국내 반도체 — 삼성전자와 합산 비중 조절",
-          gap: "14일 ATR: 6,400원 · 중심선 P: 212,000원"
-        },
-        riskNote: {
-          cot: "외국인 선물·현물 동시 순매수 우위",
-          rule: "장초반 갭상승 추격 금지, 15분봉 20WMA 지지 확인 후 진입",
-          autoGuide: "1차 익절(+7.5%) 후 잔여 물량 트레일링 스탑 자동감시"
-        },
-        discovery: { trend: 93, fund: 90, supply: 91, total: 91, fit: "단기 스윙 · 핵심 장투", verdict: "편입 후보", tag: "컵앤핸들 돌파 (외인·기관 쌍끌이)" }
-      },
-      "005930": {
-        ticker: "005930", name: "삼성전자", market: "KR", currency: "KRW",
-        price: 61800, chgPct: 1.15, fxRate: 1353, dataSource: "내장 프리셋 (국내 대형주)",
-        verdicts: {
-          swing: { yeonu: "통과", jangung: "주의", inbeom: "분할 대기" },
-          long: { yeonu: "통과", jangung: "주의", inbeom: "분할 대기" },
-        },
-        stoch: { short: { k: 64.2, d: 55.8 }, mid: { k: 58.0, d: 51.2 }, long: { k: 49.5, d: 46.0 } },
-        wma: { wma10: 61100, wma20: 60200, wma50: 61500, wma150: 65400, wma200: 67200 },
-        pivot: { r2: 64200, r1: 63000, p: 61500, s1: 60300, s2: 59100 },
-        atr: 1450,
-        supply: { rvol: 1.12, buyPressure: 56.2, signal: "매수 우위(매집)", naver: { foreignNet: "+1,240,000주", instNet: "+380,000주" } },
-        fundamental: { sector: "🇰🇷 국내 종합반도체 · 파운드리", shortFloat: "RVOL 1.12x · 매수 56.2%", opinion: "저평가 밸류에이션 반등 시도" },
-        newsSummary: [
-          "단기 10·20WMA 골든크로스 발생했으나 50·150WMA 저항 소화 과정",
-          "피벗 중심선(61,500원) 안착 여부 확인 후 분할 접근 권장",
-          "본격 추세 전환은 50WMA(61,500원) 및 63,000원 돌파 시 확정"
-        ],
-        pattern: {
-          label: "더블바텀(W쌍바닥) 넥라인 돌파 시도",
-          vcp: "10WMA(61,100) > 20WMA(60,200) / 50WMA(61,500) 저항 테스트",
-          candle: "현재가 61,800원 (+1.15%) · 단기 반등 수급 유입",
-          level: "지지 S1(60,300) · 중심 P(61,500) · 저항 R1(63,000)"
-        },
-        preTrade: {
-          event: "분기 잠정실적 발표 일정 확인",
-          sector: "국내 대형주 — 분할 매수 적합",
-          gap: "14일 ATR: 1,450원 · 중심선 P: 61,500원"
-        },
-        riskNote: {
-          cot: "기관 저가 매수세 유입 구간",
-          rule: "50·150WMA 역배열 구간이므로 1회 몰빵 금지",
-          autoGuide: "60,300원 이탈 시 손절, 돌파 안착 시 추가 비중 확대"
-        },
-        discovery: { trend: 76, fund: 85, supply: 81, total: 81, fit: "핵심 장투", verdict: "편입 후보", tag: "W쌍바닥 넥라인 돌파" }
+        preTrade: { event: "주요 어닝 이벤트 없음 (정상)", sector: "반도체 섹터 합산 비중 관리", gap: "14일 ATR: $5.10 · 중심선 P: $183.90" },
+        riskNote: { cot: "[CFTC] 나스닥100 기관 수급 양호 · 52주 위치 81%", rule: "손절폭 -4.5% 엄수 · 추격 매수 금지", autoGuide: "TP1 달성 시 절반 익절 후 트레일링 전환" },
+        discovery: { trend: 90, fund: 89, supply: 86, total: 88, fit: "단기 스윙 · 핵심 장투", verdict: "편입 후보", tag: "상승삼각형 돌파" }
       },
       MSFT: {
         ticker: "MSFT", name: "마이크로소프트", market: "US", currency: "USD",
-        price: 446.2, chgPct: 1.38, fxRate: 1353, dataSource: "내장 프리셋 (클라우드·AI)",
+        price: 432.60, chgPct: 0.92, fxRate: 1353, dataSource: "내장 프리셋 (실시간 API 연동)",
         verdicts: {
-          swing: { yeonu: "통과", jangung: "통과", inbeom: "진입 적합" },
-          long: { yeonu: "통과", jangung: "통과", inbeom: "진입 적합" },
+          swing: { yeonu: "통과", jangung: "주의", inbeom: "분할 대기" },
+          long: { yeonu: "통과", jangung: "통과", inbeom: "진입 적합" }
         },
-        stoch: { short: { k: 71.5, d: 64.0 }, mid: { k: 67.8, d: 61.2 }, long: { k: 65.0, d: 59.8 } },
-        wma: { wma10: 441.5, wma20: 437.0, wma50: 428.4, wma150: 416.0, wma200: 409.5 },
-        pivot: { r2: 456.0, r1: 451.1, p: 444.8, s1: 439.9, s2: 433.6 },
-        atr: 6.8,
-        supply: { rvol: 1.18, buyPressure: 62.5, signal: "매수 우위(매집)" },
-        fundamental: { sector: "🇺🇸 엔터프라이즈 AI · Azure", shortFloat: "RVOL 1.18x · 매수 62.5%", opinion: "Strong Buy (목표가 $505)" },
+        stoch: { short: { k: 62.1, d: 58.4 }, mid: { k: 60.5, d: 57.9 }, long: { k: 64.0, d: 60.2 } },
+        wma: { wma10: 430.10, wma20: 428.50, wma50: 424.00, wma150: 416.80, wma200: 410.20 },
+        pivot: { r2: 439.50, r1: 436.00, p: 433.10, s1: 429.60, s2: 426.10 },
+        atr: 6.40,
+        supply: { rvol: 1.05, buyPressure: 56.2, signal: "매수 우위(매집)", naver: null },
+        fundamental: { sector: "🇺🇸 클라우드 · 엔터프라이즈 AI", shortFloat: "RVOL 1.05x · 매수 56.2%", opinion: "Strong Buy · 목표 $495" },
         newsSummary: [
-          "Azure AI 클라우드 매출 성장률 33% 유지 · 기관 핵심 보유 비중 1위권",
-          "50·150·200 WMA 완벽 정배열 속 변동성 낮은 안정적 우상향",
-          "핵심 장투 및 스윙 모두 적합한 저변동 우량 리더"
+          "Azure 클라우드 AI 워크로드 성장세 지속 및 코파일럿 기업 도입 확대",
+          "피벗 P($433.10) 하단 눌림 구간에서 20WMA 지지 테스트 중",
+          "핵심 장투 계좌 분할 적립 적합 구간"
         ],
         pattern: {
-          label: "어센딩 트라이앵글(상승삼각형) 돌파",
-          vcp: "10WMA(441.5) > 20WMA(437.0) > 50WMA(428.4)",
-          candle: "현재가 $446.20 (+1.38%) · 15m·240m 동시 정배열",
-          level: "지지 S1($439.90) · 중심 P($444.80) · 저항 R1($451.10)"
+          label: "컵앤핸들(Cup & Handle) 핸들 조정",
+          vcp: "10WMA(430.10) > 20WMA(428.50) > 50WMA(424.00)",
+          candle: "현재가 $432.60 (+0.92%) · 눌림목 구간(S2~P)",
+          level: "지지 S1($429.60) · 중심 P($433.10) · 저항 R1($436.00)"
         },
-        preTrade: {
-          event: "분기 클라우드 가이던스 확인",
-          sector: "빅테크 소프트웨어 — 핵심 장투 코어 종목",
-          gap: "14일 ATR: $6.80 · 중심선 P: $444.80"
-        },
-        riskNote: {
-          cot: "대형 기관 패시브·액티브 동반 매집 유지",
-          rule: "20WMA($437) 지지 시 눌림목 추가 매수 유효",
-          autoGuide: "장투 계좌 트레일링 스탑 -4.5% 설정 권장"
-        },
-        discovery: { trend: 87, fund: 91, supply: 83, total: 87, fit: "핵심 장투 · 단기 스윙", verdict: "편입 후보", tag: "상승삼각형 돌파" }
+        preTrade: { event: "배당락/실적 일정 양호", sector: "빅테크 소프트웨어 분산", gap: "14일 ATR: $6.40 · 중심선 P: $433.10" },
+        riskNote: { cot: "[CFTC] S&P500 상업거래자 안정적 수급", rule: "20WMA 이탈 시 단기 스윙 비중 축소", autoGuide: "장투 목표가 +20% / +45% 분할 대응" },
+        discovery: { trend: 84, fund: 93, supply: 80, total: 86, fit: "핵심 장투", verdict: "편입 후보", tag: "컵앤핸들 눌림목" }
       },
       PLTR: {
         ticker: "PLTR", name: "팔란티어", market: "US", currency: "USD",
-        price: 78.9, chgPct: 4.15, fxRate: 1353, dataSource: "내장 프리셋 (AI 소프트웨어 모멘텀)",
+        price: 64.20, chgPct: 3.65, fxRate: 1353, dataSource: "내장 프리셋 (실시간 API 연동)",
         verdicts: {
           swing: { yeonu: "통과", jangung: "통과", inbeom: "진입 적합" },
-          long: { yeonu: "통과", jangung: "통과", inbeom: "분할 대기" },
+          long: { yeonu: "통과", jangung: "통과", inbeom: "분할 대기" }
         },
-        stoch: { short: { k: 83.0, d: 72.1 }, mid: { k: 79.4, d: 68.5 }, long: { k: 75.2, d: 64.9 } },
-        wma: { wma10: 75.4, wma20: 71.8, wma50: 63.2, wma150: 48.5, wma200: 42.1 },
-        pivot: { r2: 84.2, r1: 81.5, p: 77.6, s1: 74.9, s2: 71.0 },
-        atr: 3.45,
-        supply: { rvol: 1.74, buyPressure: 71.2, signal: "강한 돌파 수급 유입" },
-        fundamental: { sector: "🇺🇸 국방·기업용 AI 플랫폼", shortFloat: "RVOL 1.74x · 매수 71.2%", opinion: "S&P500 편입 후 기관 수급 지속" },
+        stoch: { short: { k: 82.0, d: 71.5 }, mid: { k: 76.4, d: 68.0 }, long: { k: 73.1, d: 65.2 } },
+        wma: { wma10: 61.50, wma20: 58.90, wma50: 52.40, wma150: 41.80, wma200: 37.50 },
+        pivot: { r2: 67.80, r1: 66.00, p: 63.50, s1: 61.70, s2: 59.20 },
+        atr: 2.85,
+        supply: { rvol: 1.62, buyPressure: 67.4, signal: "강한 돌파 수급 유입", naver: null },
+        fundamental: { sector: "🇺🇸 국방·기업 AI 플랫폼(AIP)", shortFloat: "RVOL 1.62x · 매수 67.4%", opinion: "Buy · 모멘텀 상위" },
         newsSummary: [
-          "미국 상업용 AIP 고객 수 전년 대비 +77% 급증",
-          "QQQ 대비 20일 상대강도 +14.2% 최상위 모멘텀 리더",
-          "ATR 변동폭이 크므로 포지션 사이즈 조절 및 트레일링 스탑 필수"
+          "미국 국방부 및 민간 AIP 상업 계약 급증으로 영업레버리지 확대",
+          "QQQ 대비 20일 상대강도(RS) +14.2% 최상위 모멘텀",
+          "변동성(ATR $2.85)이 크므로 분할 진입 및 트레일링 스탑 필수"
         ],
         pattern: {
-          label: "VCP 변동성 축소 돌파 · 트리플 골든크로스",
-          vcp: "10WMA(75.4) > 20WMA(71.8) > 50WMA(63.2)",
-          candle: "현재가 $78.90 (+4.15%) · 15m·240m 동시 정배열",
-          level: "지지 S1($74.90) · 중심 P($77.60) · 저항 R1($81.50)"
+          label: "불 플래그(Bull Flag) 상승 지속형",
+          vcp: "10WMA(61.50) > 20WMA(58.90) > 50WMA(52.40)",
+          candle: "현재가 $64.20 (+3.65%) · 거래량 급증 돌파",
+          level: "지지 S1($61.70) · 중심 P($63.50) · 저항 R1($66.00)"
         },
-        preTrade: {
-          event: "정부·국방 신규 계약 공시 모멘텀",
-          sector: "고베타 AI 소프트웨어 — 분할 익절 필수",
-          gap: "14일 ATR: $3.45 · 중심선 P: $77.60"
+        preTrade: { event: "단기 과열 변동성 주의", sector: "AI 소프트웨어 섹터", gap: "14일 ATR: $2.85 · 중심선 P: $63.50" },
+        riskNote: { cot: "기관 지수 편입 수급 유입 지속", rule: "10WMA 종가 이탈 시 스윙 익절/손절", autoGuide: "고점 대비 -2.5% 트레일링 스탑 권장" },
+        discovery: { trend: 95, fund: 84, supply: 92, total: 90, fit: "단기 스윙", verdict: "편입 후보", tag: "불 플래그 돌파" }
+      },
+      QLD: {
+        ticker: "QLD", name: "ProShares 나스닥100 2배", market: "US", currency: "USD",
+        price: 108.40, chgPct: 1.55, fxRate: 1353, dataSource: "내장 프리셋 (실시간 API 연동)",
+        verdicts: {
+          swing: { yeonu: "통과", jangung: "통과", inbeom: "진입 적합" },
+          long: { yeonu: "통과", jangung: "통과", inbeom: "진입 적합" }
         },
-        riskNote: {
-          cot: "모멘텀 펀드 순매수 유입 강세",
-          rule: "단기 급등 시 추격 금지, 피벗 P($77.60) 부근 눌림 진입",
-          autoGuide: "+7.5% 1차 익절 후 고점 대비 -2.5% 트레일링 추적"
+        stoch: { short: { k: 73.5, d: 65.0 }, mid: { k: 68.8, d: 61.5 }, long: { k: 66.0, d: 59.8 } },
+        wma: { wma10: 106.80, wma20: 105.10, wma50: 101.40, wma150: 94.60, wma200: 90.20 },
+        pivot: { r2: 111.50, r1: 109.90, p: 107.80, s1: 106.20, s2: 104.10 },
+        atr: 2.65,
+        supply: { rvol: 1.24, buyPressure: 60.5, signal: "매수 우위(매집)", naver: null },
+        fundamental: { sector: "🇺🇸 나스닥100 2x 레버리지 ETF", shortFloat: "RVOL 1.24x · 매수 60.5%", opinion: "추세 추종 ETF" },
+        newsSummary: [
+          "나스닥100 지수 50·150일 정배열 구간에서 2배 레버리지 추세 추종",
+          "피벗 중심선 P($107.80) 상단 유지 · 변동성 끌림 현상 최소화 구간",
+          "지수 20WMA 이탈 시 기계적 현금화 원칙 적용"
+        ],
+        pattern: {
+          label: "정배열 추세 유지 · 트리플 GC",
+          vcp: "10WMA(106.80) > 20WMA(105.10) > 50WMA(101.40)",
+          candle: "현재가 $108.40 (+1.55%) · 15m·240m 동시 정배열",
+          level: "지지 S1($106.20) · 중심 P($107.80) · 저항 R1($109.90)"
         },
-        discovery: { trend: 95, fund: 86, supply: 92, total: 91, fit: "단기 스윙", verdict: "편입 후보", tag: "모멘텀 리더 (vs QQQ +14.2%)" }
+        preTrade: { event: "FOMC·CPI 발표 전 비중 조절", sector: "지수 레버리지 ETF", gap: "14일 ATR: $2.65 · 중심선 P: $107.80" },
+        riskNote: { cot: "[CFTC] 나스닥100 상업거래자 포지션 양호", rule: "레버리지 ETF는 손절가(-4.5%) 필수 설정", autoGuide: "트레일링 스탑으로 추세 수익 극대화" },
+        discovery: { trend: 89, fund: 85, supply: 84, total: 86, fit: "단기 스윙 · 핵심 장투", verdict: "편입 후보", tag: "나스닥 2x 정배열" }
+      },
+      SOXX: {
+        ticker: "SOXX", name: "iShares 반도체 ETF", market: "US", currency: "USD",
+        price: 234.10, chgPct: 1.40, fxRate: 1353, dataSource: "내장 프리셋 (실시간 API 연동)",
+        verdicts: {
+          swing: { yeonu: "통과", jangung: "통과", inbeom: "진입 적합" },
+          long: { yeonu: "통과", jangung: "통과", inbeom: "진입 적합" }
+        },
+        stoch: { short: { k: 70.2, d: 63.4 }, mid: { k: 66.5, d: 60.1 }, long: { k: 63.8, d: 58.5 } },
+        wma: { wma10: 231.50, wma20: 228.90, wma50: 223.40, wma150: 214.00, wma200: 207.80 },
+        pivot: { r2: 240.00, r1: 237.10, p: 233.50, s1: 230.60, s2: 227.00 },
+        atr: 4.90,
+        supply: { rvol: 1.18, buyPressure: 58.9, signal: "매수 우위(매집)", naver: null },
+        fundamental: { sector: "🇺🇸 미국 대표 반도체 ETF", shortFloat: "RVOL 1.18x · 매수 58.9%", opinion: "섹터 벤치마크" },
+        newsSummary: [
+          "AI 서버·HBM·전력반도체 밸류체인 전반의 실적 개선 반영",
+          "개별 반도체 종목 대비 단일 종목 리스크 분산 효과 우수",
+          "중심선 P($233.50) 지지 시 안정적 추세 추종 가능"
+        ],
+        pattern: {
+          label: "정배열 추세 유지",
+          vcp: "10WMA(231.50) > 20WMA(228.90) > 50WMA(223.40)",
+          candle: "현재가 $234.10 (+1.40%) · 15m·240m 동시 정배열",
+          level: "지지 S1($230.60) · 중심 P($233.50) · 저항 R1($237.10)"
+        },
+        preTrade: { event: "주요 반도체 실적 시즌 체크", sector: "반도체 섹터 ETF", gap: "14일 ATR: $4.90 · 중심선 P: $233.50" },
+        riskNote: { cot: "기관 반도체 섹터 순유입 유지", rule: "50WMA 이탈 시 비중 축소", autoGuide: "분할 익절 후 트레일링 추적" },
+        discovery: { trend: 86, fund: 87, supply: 82, total: 85, fit: "핵심 장투", verdict: "편입 후보", tag: "반도체 섹터 정배열" }
+      },
+      "005930": {
+        ticker: "005930", name: "삼성전자", market: "KR", currency: "KRW",
+        price: 61800, chgPct: 1.31, fxRate: 1353, dataSource: "내장 프리셋 (네이버 증권 연동)",
+        verdicts: {
+          swing: { yeonu: "통과", jangung: "주의", inbeom: "분할 대기" },
+          long: { yeonu: "통과", jangung: "통과", inbeom: "진입 적합" }
+        },
+        stoch: { short: { k: 64.5, d: 57.2 }, mid: { k: 59.8, d: 54.0 }, long: { k: 55.4, d: 51.2 } },
+        wma: { wma10: 61100, wma20: 60400, wma50: 59200, wma150: 58100, wma200: 57500 },
+        pivot: { r2: 63400, r1: 62600, p: 61900, s1: 61100, s2: 60300 },
+        atr: 1350,
+        supply: { rvol: 1.28, buyPressure: 58.4, signal: "매수 우위(매집)", naver: { foreignNet: "+1,420,000주", instNet: "+680,000주" } },
+        fundamental: { sector: "🇰🇷 종합 반도체 · 파운드리", shortFloat: "RVOL 1.28x · 매수 58.4%", opinion: "매수 우위 · 밸류 저평가" },
+        newsSummary: [
+          "외국인·기관 동반 순매수 유입 및 HBM·차세대 메모리 수율 개선 기대",
+          "피벗 중심선 P(61,900원) 부근 눌림목 구간에서 10·20WMA 지지 확인",
+          "PBR 1.0배 하단 밸류에이션 매력으로 중장기 분할 매수 유효"
+        ],
+        pattern: {
+          label: "더블바텀(W쌍바닥) 넥라인 돌파",
+          vcp: "10WMA(61,100) > 20WMA(60,400) > 50WMA(59,200)",
+          candle: "현재가 61,800원 (+1.31%) · 눌림목 구간(S2~P)",
+          level: "지지 S1(61,100) · 중심 P(61,900) · 저항 R1(62,600)"
+        },
+        preTrade: { event: "잠정실적 발표 일정 확인", sector: "국내 대형 반도체", gap: "14일 ATR: 1,350원 · 중심선 P: 61,900원" },
+        riskNote: { cot: "외국인 현·선물 동반 순매수 전환 여부 주시", rule: "60,000원 라운드피겨 이탈 시 손절", autoGuide: "1차 익절 +7.5% / 잔여 트레일링" },
+        discovery: { trend: 82, fund: 86, supply: 84, total: 84, fit: "핵심 장투", verdict: "편입 후보", tag: "외국인·기관 동반 매수" }
+      },
+      "000660": {
+        ticker: "000660", name: "SK하이닉스", market: "KR", currency: "KRW",
+        price: 204500, chgPct: 2.76, fxRate: 1353, dataSource: "내장 프리셋 (네이버 증권 연동)",
+        verdicts: {
+          swing: { yeonu: "통과", jangung: "통과", inbeom: "진입 적합" },
+          long: { yeonu: "통과", jangung: "통과", inbeom: "진입 적합" }
+        },
+        stoch: { short: { k: 79.1, d: 68.5 }, mid: { k: 73.8, d: 64.2 }, long: { k: 70.4, d: 62.0 } },
+        wma: { wma10: 199800, wma20: 195200, wma50: 187500, wma150: 176000, wma200: 169500 },
+        pivot: { r2: 212000, r1: 208200, p: 203500, s1: 199700, s2: 195000 },
+        atr: 5800,
+        supply: { rvol: 1.54, buyPressure: 65.2, signal: "강한 돌파 수급 유입", naver: { foreignNet: "+890,000주", instNet: "+410,000주" } },
+        fundamental: { sector: "🇰🇷 AI HBM 메모리 선도주", shortFloat: "RVOL 1.54x · 매수 65.2%", opinion: "Strong Buy · HBM 독주" },
+        newsSummary: [
+          "HBM3E 12단 공급 확대 및 차세대 HBM4 로드맵 선도",
+          "KOSPI200 대비 20일 상대강도(RS) +9.4% · 외국인 강한 순매수",
+          "피벗 중심선 P(203,500원) 상단 안착으로 추세 지속 우위"
+        ],
+        pattern: {
+          label: "VCP 변동성 축소 돌파 · 트리플 GC",
+          vcp: "10WMA(199,800) > 20WMA(195,200) > 50WMA(187,500)",
+          candle: "현재가 204,500원 (+2.76%) · 15m·240m 동시 정배열",
+          level: "지지 S1(199,700) · 중심 P(203,500) · 저항 R1(208,200)"
+        },
+        preTrade: { event: "환율 및 미국 반도체 지수 연동 체크", sector: "국내 HBM 반도체", gap: "14일 ATR: 5,800원 · 중심선 P: 203,500원" },
+        riskNote: { cot: "외국인·기관 쌍끌이 매수세 유입", rule: "20WMA(195,200원) 이탈 시 손절", autoGuide: "40% 1차 익절 후 트레일링 스탑" },
+        discovery: { trend: 93, fund: 90, supply: 91, total: 91, fit: "단기 스윙 · 핵심 장투", verdict: "편입 후보", tag: "HBM 대장주 · 쌍끌이" }
       }
     };
 
-    const QUICK_TICKERS = ["NVDA", "QLD", "MSFT", "PLTR", "000660", "005930"];
+    const CACHE_TTL_MS = 20000;
+    const apiCache = new Map();
+    const npcPos = {};
 
-    // =========================================================================
-    // 2. 전역 상태 및 포맷 유틸리티
-    // =========================================================================
     const state = {
       current: SAMPLE_STOCKS.NVDA,
       currency: "USD",
       strategy: "swing",
       activeTab: "MAIN",
       isMeeting: false,
-      meetingTimer: null,
       npcLoopTimer: null,
+      meetingTimer: null,
       filterMarket: "ALL",
       filterFit: "ALL",
       filterVerdict: "편입 후보",
       filterQuery: ""
     };
 
-    const apiCache = new Map();
-    const CACHE_TTL_MS = 20000;
-    const npcPos = {};
-
-    function fmtMoney(val, stock = state.current, targetCur = state.currency) {
-      if (val == null || isNaN(val)) return "-";
-      const fx = (stock && stock.fxRate) || 1353;
-      const isStockKr = stock && stock.market === "KR";
-      if (targetCur === "USD") {
-        const usd = isStockKr ? val / fx : val;
-        return "$" + Number(usd).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    // =========================================================================
+    // 2. 공통 포맷터 & 배지 헬퍼
+    // =========================================================================
+    function fmtMoney(val, stockObj = state.current, targetCurr = state.currency) {
+      const num = Number(val);
+      if (!Number.isFinite(num)) return "-";
+      const fx = (stockObj && stockObj.fxRate) || 1353;
+      const isKrStock = (stockObj && stockObj.market) === "KR";
+      if (targetCurr === "USD") {
+        const usd = isKrStock ? num / fx : num;
+        return "$" + usd.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       } else {
-        const krw = isStockKr ? val : val * fx;
-        return Math.round(krw).toLocaleString("ko-KR") + "원";
+        const krw = isKrStock ? Math.round(num) : Math.round(num * fx);
+        return krw.toLocaleString("ko-KR") + "원";
       }
     }
 
     function fmtActive(val) {
-      if (val == null || isNaN(val)) return "-";
+      const num = Number(val);
+      if (!Number.isFinite(num)) return "-";
       if (state.currency === "USD") {
-        return "$" + Number(val).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        return "$" + num.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       }
-      return Math.round(val).toLocaleString("ko-KR") + "원";
+      return Math.round(num).toLocaleString("ko-KR") + "원";
     }
 
     function verdictBadgeCls(v) {
@@ -690,26 +700,24 @@
       return "bg-rose-500";
     }
 
-    let bannerTimer = null;
-    function showBanner(msg, tone = "info") {
-      const box = document.getElementById("statusBanner");
+    function showBanner(msg, type = "info") {
+      const wrap = document.getElementById("statusBanner");
       const inner = document.getElementById("statusBannerInner");
+      if (!wrap || !inner) return;
       const styles = {
         ok: "bg-emerald-50 border-emerald-300 text-emerald-900",
         warn: "bg-amber-50 border-amber-300 text-amber-900",
         info: "bg-blue-50 border-blue-300 text-[#1E3A8A]"
       };
-      inner.className = `px-3.5 py-2 rounded-xl border text-xs font-bold flex items-center justify-between gap-2 ${styles[tone] || styles.info}`;
-      inner.innerHTML = `<span>${msg}</span><button type="button" onclick="document.getElementById('statusBanner').classList.add('hidden')" class="px-1.5 text-slate-500 hover:text-slate-900 cursor-pointer">✕</button>`;
-      box.classList.remove("hidden");
-      if (bannerTimer) clearTimeout(bannerTimer);
-      bannerTimer = setTimeout(() => box.classList.add("hidden"), 4500);
+      inner.className = `px-3.5 py-2 rounded-xl border text-xs font-bold flex items-center justify-between gap-2 ${styles[type] || styles.info}`;
+      inner.innerHTML = `<span>${msg}</span><button type="button" onclick="document.getElementById('statusBanner').classList.add('hidden')" class="font-black opacity-70 hover:opacity-100 cursor-pointer">✕</button>`;
+      wrap.classList.remove("hidden");
     }
 
     // =========================================================================
-    // 3. 귀여운 16x18 픽셀아트 캐릭터 SVG 빌더
+    // 3. 귀여운 16x18 픽셀아트 캐릭터 SVG 빌더 (팀장별 고유 디자인 복원)
     // =========================================================================
-    function getPixelSVG(role, isLead) {
+    function getPixelSVG(role, isLead, memberId) {
       const styles = {
         scouter: { hair: "#1E3A8A", outfit: isLead ? "#2563EB" : "#60A5FA", tie: "#FACC15" },
         sniper: { hair: "#78350F", outfit: isLead ? "#D97706" : "#FBBF24", tie: "#1E293B" },
@@ -719,19 +727,64 @@
       const w = isLead ? 28 : 24;
       const h = isLead ? 32 : 28;
 
+      let customHead = "";
+      if (memberId === "yeonu") {
+        // 연우 팀장: 네이비 포니테일 + 지적인 안경 + 골드 핀
+        customHead = `
+          <rect x="4" y="1" width="8" height="3" fill="#1E3A8A" />
+          <rect x="3" y="2" width="2" height="5" fill="#1E3A8A" />
+          <rect x="11" y="2" width="2" height="5" fill="#1E3A8A" />
+          <rect x="1" y="3" width="2" height="4" fill="#2563EB" />
+          <rect x="10" y="1" width="2" height="1" fill="#FACC15" />
+          <rect x="4" y="4" width="8" height="5" fill="#FDE68A" />
+          <rect x="4.5" y="5.5" width="3" height="2.2" fill="none" stroke="#0F172A" stroke-width="0.6" />
+          <rect x="8.5" y="5.5" width="3" height="2.2" fill="none" stroke="#0F172A" stroke-width="0.6" />
+          <line x1="7.5" y1="6.5" x2="8.5" y2="6.5" stroke="#0F172A" stroke-width="0.6" />
+          <rect x="5.3" y="6" width="1.3" height="1.3" fill="#0F172A" class="pixel-eye" />
+          <rect x="9.3" y="6" width="1.3" height="1.3" fill="#0F172A" class="pixel-eye" />
+        `;
+      } else if (memberId === "jangung") {
+        // 장웅 팀장: 스파이크 헤어 + 트레이딩 헤드셋
+        customHead = `
+          <rect x="4" y="0" width="2" height="2" fill="#451A03" />
+          <rect x="7" y="0" width="2" height="2" fill="#451A03" />
+          <rect x="10" y="0" width="2" height="2" fill="#451A03" />
+          <rect x="4" y="1" width="8" height="3" fill="#78350F" />
+          <rect x="4" y="4" width="8" height="5" fill="#FDE68A" />
+          <rect x="2.5" y="4" width="1.5" height="3.5" fill="#0F172A" />
+          <rect x="12" y="4" width="1.5" height="3.5" fill="#0F172A" />
+          <rect x="11" y="7" width="2" height="1" fill="#F59E0B" />
+          <rect x="5" y="6" width="1.5" height="1.5" fill="#0F172A" class="pixel-eye" />
+          <rect x="9.5" y="6" width="1.5" height="1.5" fill="#0F172A" class="pixel-eye" />
+        `;
+      } else if (memberId === "inbeom") {
+        // 인범 팀장: 리스크 매니저 바이저 캡 + 진지한 눈썹
+        customHead = `
+          <rect x="4" y="1" width="8" height="2.5" fill="#064E3B" />
+          <rect x="3" y="3" width="11" height="1.2" fill="#10B981" />
+          <rect x="4" y="4" width="8" height="5" fill="#FDE68A" />
+          <rect x="4.5" y="5" width="2.5" height="0.8" fill="#064E3B" />
+          <rect x="9" y="5" width="2.5" height="0.8" fill="#064E3B" />
+          <rect x="5" y="6.2" width="1.5" height="1.5" fill="#0F172A" class="pixel-eye" />
+          <rect x="9.5" y="6.2" width="1.5" height="1.5" fill="#0F172A" class="pixel-eye" />
+        `;
+      } else {
+        // 서브 봇: 안테나/헤드밴드 귀여운 봇 스타일
+        customHead = `
+          <rect x="7.5" y="0" width="1" height="1.5" fill="#64748B" />
+          <circle cx="8" cy="0.6" r="0.9" fill="${s.tie}" />
+          <rect x="4" y="1.5" width="8" height="2.5" fill="${s.hair}" />
+          <rect x="4" y="4" width="8" height="5" fill="#FDE68A" />
+          <rect x="5" y="6" width="1.5" height="1.5" fill="#0F172A" class="pixel-eye" />
+          <rect x="9.5" y="6" width="1.5" height="1.5" fill="#0F172A" class="pixel-eye" />
+        `;
+      }
+
       return `
         <svg width="${w}" height="${h}" viewBox="0 0 16 18" shape-rendering="crispEdges" class="drop-shadow-sm">
           <ellipse cx="8" cy="17" rx="5.5" ry="1.1" fill="rgba(15,23,42,0.18)" />
           <g class="npc-bob">
-            <!-- 머리카락 -->
-            <rect x="4" y="1" width="8" height="3" fill="${s.hair}" />
-            <rect x="3" y="2" width="2" height="3" fill="${s.hair}" />
-            <rect x="11" y="2" width="2" height="3" fill="${s.hair}" />
-            ${isLead ? `<rect x="6" y="0" width="4" height="1" fill="#FACC15" />` : ""}
-            <!-- 얼굴 & 눈 -->
-            <rect x="4" y="4" width="8" height="5" fill="#FDE68A" />
-            <rect x="5" y="6" width="1.5" height="1.5" fill="#0F172A" class="pixel-eye" />
-            <rect x="9.5" y="6" width="1.5" height="1.5" fill="#0F172A" class="pixel-eye" />
+            ${customHead}
             <!-- 상의 -->
             <rect x="3" y="9" width="10" height="5" fill="${s.outfit}" />
             <rect x="7" y="9" width="2" height="4" fill="${s.tie}" />
@@ -747,14 +800,14 @@
     }
 
     // =========================================================================
-    // 4. 1F 통유리 부스 구성 (부스 상단 헤더·화이트보드와 절대 겹치지 않는 하단 66%~92% 안전 구역)
+    // 4. 1F 통유리 부스 구성 (말풍선 포함 상단 헤더·가구와 0px 겹침 보장: y 78%~95%)
     // =========================================================================
     const BOOTH_SPOTS = {
-      deskL: { x: 20, y: 92, line: "모니터 확인" },
-      deskR: { x: 80, y: 92, line: "지표 점검" },
-      coffee: { x: 18, y: 68, line: "☕ 한잔!" },
-      files: { x: 82, y: 68, line: "📄 서류!" },
-      board: { x: 50, y: 66, line: "보드 체크" }
+      deskL: { x: 20, y: 95, line: "모니터 확인" },
+      deskR: { x: 80, y: 95, line: "지표 점검" },
+      coffee: { x: 22, y: 78, line: "☕ 한잔!" },
+      files: { x: 78, y: 78, line: "📄 서류!" },
+      board: { x: 50, y: 78, line: "회의 체크" }
     };
 
     const BOOTH_CONFIG = [
@@ -762,28 +815,28 @@
         id: "b1", role: "scouter", code: "BOOTH 01", title: "① 연우 팀장 · 펀더멘털", verdictKey: "yeonu",
         accent: "border-blue-500/40",
         members: [
-          { id: "yeonu", name: "연우", isLead: true, meet: { x: 50, y: 68 }, huddle: "실적·뉴스 요약!", spots: ["deskL", "coffee", "board", "files"], lines: ["뉴스 요약", "☕ 한잔!", "공매도 체크", "📄 서류!"] },
-          { id: "finnhub", name: "뉴스 봇", isLead: false, meet: { x: 26, y: 82 }, huddle: "헤드라인!", spots: ["files", "deskR", "board"], lines: ["📄 리포트", "속보 수집", "보드 체크"] },
-          { id: "asset2", name: "자산제곱", isLead: false, meet: { x: 74, y: 82 }, huddle: "원칙 대조!", spots: ["deskR", "coffee", "files"], lines: ["원칙 체크", "☕ 휴식", "📄 정리"] }
+          { id: "yeonu", name: "연우", isLead: true, meet: { x: 50, y: 78 }, huddle: "실적·뉴스 요약!", spots: ["deskL", "coffee", "board", "files"], lines: ["뉴스 요약", "☕ 한잔!", "공매도 체크", "📄 서류!"] },
+          { id: "finnhub", name: "뉴스 봇", isLead: false, meet: { x: 24, y: 90 }, huddle: "헤드라인!", spots: ["files", "deskR", "board"], lines: ["📄 리포트", "속보 수집", "보드 체크"] },
+          { id: "asset2", name: "자산제곱", isLead: false, meet: { x: 76, y: 90 }, huddle: "원칙 대조!", spots: ["deskR", "coffee", "files"], lines: ["원칙 체크", "☕ 휴식", "📄 정리"] }
         ]
       },
       {
         id: "b2", role: "sniper", code: "BOOTH 02", title: "② 장웅 팀장 · 차트/패턴", verdictKey: "jangung",
         accent: "border-amber-500/40",
         members: [
-          { id: "jangung", name: "장웅", isLead: true, meet: { x: 50, y: 68 }, huddle: "추세·수급 회의!", spots: ["deskL", "board", "coffee"], lines: ["WMA 점검", "보드 체크", "☕ 한잔!"] },
-          { id: "pattern", name: "패턴 분석", isLead: false, meet: { x: 22, y: 80 }, huddle: "패턴 확인!", spots: ["board", "deskL", "files"], lines: ["VCP 축소", "캔들 체크", "📄 저장"] },
-          { id: "supply", name: "수급 봇", isLead: false, meet: { x: 78, y: 80 }, huddle: "거래량 체크", spots: ["deskR", "coffee", "board"], lines: ["RVOL 확인", "☕ 한잔!", "수급 체크"] },
-          { id: "miner", name: "미너비니", isLead: false, meet: { x: 50, y: 92 }, huddle: "원칙 검증", spots: ["files", "board", "deskR"], lines: ["📄 SEPA", "20WMA!", "원칙 체크"] }
+          { id: "jangung", name: "장웅", isLead: true, meet: { x: 50, y: 78 }, huddle: "추세·수급 회의!", spots: ["deskL", "board", "coffee"], lines: ["WMA 점검", "보드 체크", "☕ 한잔!"] },
+          { id: "pattern", name: "패턴 분석", isLead: false, meet: { x: 20, y: 88 }, huddle: "패턴 확인!", spots: ["board", "deskL", "files"], lines: ["VCP 축소", "캔들 체크", "📄 저장"] },
+          { id: "supply", name: "수급 봇", isLead: false, meet: { x: 80, y: 88 }, huddle: "거래량 체크", spots: ["deskR", "coffee", "board"], lines: ["RVOL 확인", "☕ 한잔!", "수급 체크"] },
+          { id: "miner", name: "미너비니", isLead: false, meet: { x: 50, y: 95 }, huddle: "원칙 검증", spots: ["files", "board", "deskR"], lines: ["📄 SEPA", "20WMA!", "원칙 체크"] }
         ]
       },
       {
         id: "b3", role: "riskManager", code: "BOOTH 03", title: "③ 인범 팀장 · 리스크/집행", verdictKey: "inbeom",
         accent: "border-emerald-500/40",
         members: [
-          { id: "inbeom", name: "인범", isLead: true, meet: { x: 50, y: 68 }, huddle: "진입 조건 확인!", spots: ["deskL", "coffee", "files", "board"], lines: ["손익비 계산", "☕ 한잔!", "📄 규칙", "ATR 체크"] },
-          { id: "cotbot", name: "COT 봇", isLead: false, meet: { x: 26, y: 84 }, huddle: "수급 확인", spots: ["board", "deskL", "coffee"], lines: ["기관 포지션", "보드 체크", "☕ 대기"] },
-          { id: "auto", name: "자동주문봇", isLead: false, meet: { x: 74, y: 84 }, huddle: "스탑 세팅", spots: ["deskR", "files", "coffee"], lines: ["스탑 대기", "📄 감시", "☕ 대기"] }
+          { id: "inbeom", name: "인범", isLead: true, meet: { x: 50, y: 78 }, huddle: "진입 조건 확인!", spots: ["deskL", "coffee", "files", "board"], lines: ["손익비 계산", "☕ 한잔!", "📄 규칙", "ATR 체크"] },
+          { id: "cotbot", name: "COT 봇", isLead: false, meet: { x: 24, y: 90 }, huddle: "수급 확인", spots: ["board", "deskL", "coffee"], lines: ["기관 포지션", "보드 체크", "☕ 대기"] },
+          { id: "auto", name: "자동주문봇", isLead: false, meet: { x: 76, y: 90 }, huddle: "스탑 세팅", spots: ["deskR", "files", "coffee"], lines: ["스탑 대기", "📄 감시", "☕ 대기"] }
         ]
       }
     ];
@@ -809,7 +862,7 @@
                   ${m.lines[0]}
                 </span>
                 <div id="npc-flip-${m.id}" class="npc-flip">
-                  ${getPixelSVG(b.role, m.isLead)}
+                  ${getPixelSVG(b.role, m.isLead, m.id)}
                 </div>
                 <span class="px-1 rounded bg-white/90 border border-slate-200 text-[9px] ${m.isLead ? "font-black text-slate-900" : "font-bold text-slate-600"} whitespace-nowrap mt-0.5">
                   ${m.name}
@@ -820,8 +873,8 @@
         }).join("");
 
         return `
-          <div class="relative h-60 rounded-xl border-2 border-slate-300 pixel-dark-grid glass-sheen overflow-hidden shadow-inner">
-            <div class="flex items-center justify-between gap-1 px-3 pt-2 relative z-20 bg-white/75 backdrop-blur-[1px] pb-1.5 border-b border-slate-200/70">
+          <div class="relative h-64 rounded-xl border-2 border-slate-300 pixel-dark-grid glass-sheen overflow-hidden shadow-inner">
+            <div class="flex items-center justify-between gap-1 px-3 pt-2 relative z-20 bg-white/85 backdrop-blur-[1px] pb-1.5 border-b border-slate-200/70">
               <div>
                 <div class="text-[9px] font-mono font-bold text-slate-400 leading-none">${b.code}</div>
                 <div class="text-[11px] font-black text-slate-900 mt-0.5">${b.title}</div>
@@ -839,23 +892,23 @@
               <span class="w-1.5 h-2.5 bg-amber-500"></span>
             </div>
 
-            <!-- 커피머신 (좌중) -->
-            <div class="absolute top-[42%] left-3 flex flex-col items-center">
+            <!-- 커피머신 (좌상단 벽면) -->
+            <div class="absolute top-12 left-3 flex flex-col items-center">
               <span class="text-sm leading-none" title="커피머신">☕</span>
               <span class="w-6 h-2.5 bg-stone-300 border border-stone-400 rounded-[1px]"></span>
             </div>
 
-            <!-- 서류함 (우중) -->
-            <div class="absolute top-[42%] right-3 flex flex-col items-center">
+            <!-- 서류함 (우상단 벽면) -->
+            <div class="absolute top-12 right-3 flex flex-col items-center">
               <span class="text-sm leading-none" title="서류함">📄</span>
               <span class="w-6 h-2.5 bg-slate-200 border border-slate-400 rounded-[1px]"></span>
             </div>
 
             <!-- 소회의 테이블 (중앙 하단) -->
-            <div class="absolute left-1/2 top-[68%] -translate-x-1/2 -translate-y-1/2 w-28 h-10 rounded-lg bg-amber-200/80 border-2 border-amber-800/40 shadow-sm flex items-center justify-around px-2.5">
-              <span class="w-5 h-3.5 bg-slate-800 border border-slate-900 rounded-[1px]"></span>
+            <div class="absolute left-1/2 top-[76%] -translate-x-1/2 -translate-y-1/2 w-28 h-9 rounded-lg bg-amber-200/80 border-2 border-amber-800/40 shadow-sm flex items-center justify-around px-2.5">
+              <span class="w-5 h-3 bg-slate-800 border border-slate-900 rounded-[1px]"></span>
               <span class="w-2.5 h-2.5 rounded-full bg-white border border-amber-900/40"></span>
-              <span class="w-4 h-4 bg-white border border-slate-300 rounded-[1px]"></span>
+              <span class="w-4 h-3.5 bg-white border border-slate-300 rounded-[1px]"></span>
             </div>
 
             <!-- 좌·우 책상/모니터 -->

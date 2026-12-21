@@ -27,6 +27,7 @@ ASCII_CA = setup_ascii_ca_bundle()
 from fastapi import FastAPI, Query, Body
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import yfinance as yf
 import pandas as pd
 import numpy as np
@@ -100,7 +101,11 @@ def load_config():
                 return json.load(f)
         except Exception:
             pass
-    return {"finnhub_api_key": ""}
+    return {
+        "finnhub_api_key": os.environ.get("FINNHUB_API_KEY", ""),
+        "telegram_bot_token": os.environ.get("TELEGRAM_BOT_TOKEN", ""),
+        "telegram_chat_id": os.environ.get("TELEGRAM_CHAT_ID", ""),
+    }
 
 def save_config(cfg):
     with open(CONFIG_PATH, "w", encoding="utf-8") as f:
@@ -128,7 +133,6 @@ def get_cftc_cot_summary() -> str:
         return _COT_CACHE["summary"]
 
     try:
-        # CFTC Legacy Futures Only API (209742 = NASDAQ-100 Consolidated, 13874A = E-MINI S&P 500)
         url = "https://publicreporting.cftc.gov/resource/6dca-aqww.json"
         params = {
             "$where": "cftc_contract_market_code in ('209742', '13874A')",
@@ -164,7 +168,6 @@ def get_cftc_cot_summary() -> str:
     return ""
 
 def ensure_daily_auto_train():
-    """오늘 날짜 기준으로 아직 학습이 안 됐으면 자동으로 1회 자가학습을 실행해 bot_brain.json 갱신"""
     brain = load_brain()
     today_str = datetime.now().strftime("%Y-%m-%d")
     last = str(brain.get("last_trained") or "")
@@ -214,7 +217,6 @@ def fetch_chart_fallback(symbol: str, range_str: str = "1y", interval_str: str =
     return df.dropna(subset=["Close", "High", "Low"])
 
 def fetch_naver_daily_fallback(code: str, count: int = 250) -> pd.DataFrame:
-    """Yahoo 차트가 비어 있을 때 네이버 증권 일봉 XML로 국내주식 데이터를 안전하게 복구"""
     url = f"https://fchart.stock.naver.com/sise.nhn?symbol={code}&timeframe=day&count={count}&requestType=0"
     hdrs = {"User-Agent": "Mozilla/5.0"}
     text = ""
@@ -261,7 +263,6 @@ def get_fx_rate_safe() -> float:
     return 1353.0
 
 def fetch_naver_kr_supply(code: str) -> dict:
-    """국내주식 현재가/등락률 및 외국인·기관 수급을 네이버 증권에서 안전하게 조회"""
     result = {
         "name": code,
         "price": None,
@@ -440,6 +441,10 @@ KR_NAME_TO_TICKER = {
     "마이크론": "MU", "슈퍼마이크로": "SMCI", "일라이릴리": "LLY", "노보노디스크": "NVO",
     "코인베이스": "COIN", "마이크로스트래티지": "MSTR", "아이온큐": "IONQ", "리게티": "RGTI",
     "나테라": "NTRA", "템퍼스AI": "TEM", "힘스앤허스": "HIMS", "로켓랩": "RKLB",
+    "골드만삭스": "GS", "제이피모건": "JPM", "캐터필러": "CAT", "유나이티드헬스": "UNH",
+    "월마트": "WMT", "코스트코": "COST", "비자": "V", "마스터카드": "MA", "홈디포": "HD",
+    "보잉": "BA", "맥도날드": "MCD", "코카콜라": "KO", "엑슨모빌": "XOM", "버크셔해서웨이": "BRK-B",
+    "다우ETF": "DIA", "다우2배": "DDM", "S&P500ETF": "SPY",
     "삼성전자": "005930", "삼전": "005930", "SK하이닉스": "000660", "하이닉스": "000660",
     "현대차": "005380", "기아": "000270", "카카오": "035720", "네이버": "035420", "NAVER": "035420",
     "에코프로": "086520", "에코프로비엠": "247540", "LG에너지솔루션": "373220", "알테오젠": "196170",
@@ -536,7 +541,6 @@ def resolve_ticker(query: str) -> str:
 @app.get("/api/quote")
 def get_quote(ticker: str = Query("QLD"), interval: str = Query("15m")):
     raw = resolve_ticker(ticker)
-    print(f"[검색] '{ticker}' -> '{raw}'")
     is_kr = raw.isdigit() and len(raw) == 6
     yf_ticker = f"{raw}.KS" if is_kr else raw
 
@@ -549,7 +553,6 @@ def get_quote(ticker: str = Query("QLD"), interval: str = Query("15m")):
 
     hist_daily = hist_daily.dropna(subset=["Close", "High", "Low"]) if not hist_daily.empty else hist_daily
     if hist_daily.empty:
-        print(f"[조회 실패] '{ticker}' -> '{raw}' (Yahoo/네이버 일봉 없음)")
         return {"error": f"종목 데이터를 찾을 수 없습니다: {ticker}"}
 
     if interval == "1m":
@@ -714,7 +717,6 @@ def get_quote(ticker: str = Query("QLD"), interval: str = Query("15m")):
     if triple_gc:
         pattern_label += " · 트리플 골든크로스"
 
-    # CFTC 공식 COT 주간 요약 + 개별종목 52주 위치 결합
     low_52 = float(hist_daily["Low"].min())
     high_52 = float(hist_daily["High"].max())
     pos_52 = round(((curr_price - low_52) / max(high_52 - low_52, 1e-6)) * 100, 1)
@@ -813,49 +815,64 @@ def get_quote(ticker: str = Query("QLD"), interval: str = Query("15m")):
 
 
 SCAN_UNIVERSE = [
+    # 다우30 & S&P500 지수/레버리지 ETF
+    ("DIA", "US"), ("DDM", "US"), ("SPY", "US"), ("SSO", "US"), ("QLD", "US"), ("SOXX", "US"),
+    # 다우30 & S&P500 빅테크·반도체 대표주
     ("NVDA", "US"), ("AVGO", "US"), ("MSFT", "US"), ("AAPL", "US"), ("AMZN", "US"),
-    ("META", "US"), ("GOOGL", "US"), ("PLTR", "US"), ("LLY", "US"), ("JPM", "US"),
-    ("QLD", "US"), ("SSO", "US"), ("SOXX", "US"),
-    ("000660", "KR"), ("005930", "KR"), ("005380", "KR"), ("012450", "KR"),
-    ("034020", "KR"), ("196170", "KR"), ("247540", "KR"), ("003230", "KR"),
+    ("META", "US"), ("GOOGL", "US"), ("TSLA", "US"), ("AMD", "US"), ("CRM", "US"), ("PLTR", "US"),
+    # 다우30 & S&P500 금융·산업·헬스케어·소비재·에너지 우량주
+    ("GS", "US"), ("JPM", "US"), ("V", "US"), ("CAT", "US"), ("BA", "US"), ("HON", "US"),
+    ("UNH", "US"), ("LLY", "US"), ("JNJ", "US"), ("WMT", "US"), ("COST", "US"), ("HD", "US"),
+    ("MCD", "US"), ("KO", "US"), ("PG", "US"), ("XOM", "US"),
+    # 국내 코스피200 & 코스닥150 주도주 (12종목)
+    ("000660", "KR"), ("005930", "KR"), ("005380", "KR"), ("000270", "KR"),
+    ("012450", "KR"), ("034020", "KR"), ("196170", "KR"), ("247540", "KR"),
+    ("003230", "KR"), ("035420", "KR"), ("035720", "KR"), ("105560", "KR"),
 ]
+
+def _scan_one_ticker(ticker: str):
+    try:
+        q = get_quote(ticker=ticker, interval="15m")
+        if not q or "error" in q:
+            return None
+        price = q["price"]
+        p_val = q["pivot"]["p"]
+        s2_val = q["pivot"]["s2"]
+        bp = q["supply"]["buyPressure"]
+        rvol = q["supply"]["rvol"]
+        rs_ex = q.get("rsExcess", 0.0)
+        is_wma = q["wma"]["wma10"] >= q["wma"]["wma20"] >= q["wma"]["wma50"] and q["wma"]["wma50"] >= q["wma"]["wma150"]
+
+        trend_score = 92 if (is_wma and rs_ex > 0) else (78 if is_wma else (68 if price >= q["wma"]["wma20"] else 52))
+        fund_score = 88 if q["verdicts"]["swing"]["yeonu"] == "통과" else 74
+        supply_score = min(98, int(50 + (bp - 45) * 1.1 + min(rvol, 2.0) * 10 + max(-5, min(8, rs_ex * 0.5))))
+        total = int(round((trend_score + fund_score + supply_score) / 3))
+        verdict = "편입 후보" if (total >= 80 and rs_ex >= -1.0) else ("관망" if total >= 68 else "제외")
+
+        q["discovery"] = {
+            "trend": trend_score,
+            "fund": fund_score,
+            "supply": supply_score,
+            "total": total,
+            "fit": "단기 스윙 · 핵심 장투" if is_wma else "단기 스윙",
+            "verdict": verdict,
+            "tag": f"{q['pattern']['label']} (vs {q.get('rsBench', 'SPY')} {rs_ex:+.1f}%)",
+        }
+        q["isPullback"] = (price <= p_val and price >= s2_val)
+        return q
+    except Exception:
+        return None
 
 @app.get("/api/scan")
 def scan_market(market: str = Query("ALL")):
     results = []
-    targets = [(t, m) for t, m in SCAN_UNIVERSE if market == "ALL" or m == market]
-    for ticker, m in targets:
-        try:
-            q = get_quote(ticker=ticker, interval="15m")
-            if "error" in q:
-                continue
-            price = q["price"]
-            p_val = q["pivot"]["p"]
-            s2_val = q["pivot"]["s2"]
-            bp = q["supply"]["buyPressure"]
-            rvol = q["supply"]["rvol"]
-            rs_ex = q.get("rsExcess", 0.0)
-            is_wma = q["wma"]["wma10"] >= q["wma"]["wma20"] >= q["wma"]["wma50"] and q["wma"]["wma50"] >= q["wma"]["wma150"]
-
-            trend_score = 92 if (is_wma and rs_ex > 0) else (78 if is_wma else (68 if price >= q["wma"]["wma20"] else 52))
-            fund_score = 88 if q["verdicts"]["swing"]["yeonu"] == "통과" else 74
-            supply_score = min(98, int(50 + (bp - 45) * 1.1 + min(rvol, 2.0) * 10 + max(-5, min(8, rs_ex * 0.5))))
-            total = int(round((trend_score + fund_score + supply_score) / 3))
-            verdict = "편입 후보" if (total >= 80 and rs_ex >= -1.0) else ("관망" if total >= 68 else "제외")
-
-            q["discovery"] = {
-                "trend": trend_score,
-                "fund": fund_score,
-                "supply": supply_score,
-                "total": total,
-                "fit": "단기 스윙 · 핵심 장투" if is_wma else "단기 스윙",
-                "verdict": verdict,
-                "tag": f"{q['pattern']['label']} (vs {q.get('rsBench', 'SPY')} {rs_ex:+.1f}%)",
-            }
-            q["isPullback"] = (price <= p_val and price >= s2_val)
-            results.append(q)
-        except Exception:
-            continue
+    targets = [t for t, m in SCAN_UNIVERSE if market == "ALL" or m == market]
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        futures = [pool.submit(_scan_one_ticker, t) for t in targets]
+        for fut in as_completed(futures):
+            item = fut.result()
+            if item:
+                results.append(item)
 
     results.sort(key=lambda x: x["discovery"]["total"], reverse=True)
     return {"items": results, "count": len(results)}
@@ -866,7 +883,6 @@ def get_brain():
 
 @app.post("/api/brain/train")
 def train_brain():
-    """최근 6개월 일봉 백테스트로 봇별 신호 적중률을 계산해 bot_brain.json 가중치를 자동 업그레이드"""
     brain = load_brain()
     w = brain.get("weights", dict(DEFAULT_BRAIN["weights"]))
     sample_tickers = ["NVDA", "AVGO", "MSFT", "AAPL", "META", "PLTR", "QLD", "SOXX", "000660", "005380"]
@@ -959,11 +975,16 @@ if __name__ == "__main__":
         except Exception:
             pass
 
-    def open_browser():
-        time.sleep(1.2)
-        webbrowser.open("http://127.0.0.1:8000/")
+    is_cloud = bool(os.environ.get("PORT") or os.environ.get("RENDER"))
+    port = int(os.environ.get("PORT", 8000))
+    host = "0.0.0.0" if is_cloud else "127.0.0.1"
 
     threading.Thread(target=background_warmup, daemon=True).start()
-    threading.Thread(target=open_browser, daemon=True).start()
-    print("🚀 우리집 트레이딩룸 v5.7 서버 시작: http://127.0.0.1:8000/")
-    uvicorn.run(app, host="127.0.0.1", port=8000)
+    if not is_cloud:
+        def open_browser():
+            time.sleep(1.2)
+            webbrowser.open(f"http://127.0.0.1:{port}/")
+        threading.Thread(target=open_browser, daemon=True).start()
+
+    print(f"🚀 우리집 트레이딩룸 v5.7 서버 시작: http://{host}:{port}/")
+    uvicorn.run(app, host=host, port=port)
