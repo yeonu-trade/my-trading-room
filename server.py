@@ -36,12 +36,50 @@ MACRO_TTL_SEC = 3600
 FX_CACHE: Dict[str, Any] = {"ts": 0.0, "rate": 1353.0}
 KR_SEARCH_CACHE: Dict[str, str] = {}
 US_SEARCH_CACHE: Dict[str, str] = {}
+KRX_DIR_LOADED = False
+
+
+def _ensure_krx_directory() -> None:
+    """한국거래소(KRX) 공식 상장법인 전체 목록(코스피/코스닥)을 메모리 사전에 로드합니다."""
+    global KRX_DIR_LOADED
+    if KRX_DIR_LOADED:
+        return
+    try:
+        resp = requests.get(
+            "https://kind.krx.co.kr/corpgeneral/corpList.do",
+            params={"method": "download", "searchType": "13"},
+            headers={"User-Agent": "Mozilla/5.0"},
+            timeout=6,
+        )
+        if resp.status_code == 200 and resp.content:
+            html_str = resp.content.decode("euc-kr", errors="ignore")
+            rows = re.findall(r"<tr[^>]*>([\s\S]*?)</tr>", html_str)
+            loaded = 0
+            for row in rows:
+                cols = [re.sub(r"<[^>]+>", "", c).strip() for c in re.findall(r"<td[^>]*>([\s\S]*?)</td>", row)]
+                if len(cols) >= 2 and re.fullmatch(r"\d{6}", cols[1]):
+                    name, code = cols[0], cols[1]
+                    if name:
+                        KR_NAME_TO_CODE.setdefault(name, code)
+                        KR_NAME_TO_CODE.setdefault(name.replace(" ", ""), code)
+                        KN_NAMES.setdefault(code, name)
+                        loaded += 1
+            if loaded > 500:
+                KRX_DIR_LOADED = True
+    except Exception:
+        pass
+
 
 KR_NAME_TO_CODE: Dict[str, str] = {
     "삼성전자": "005930",
     "SK하이닉스": "000660",
     "SK디스커버리": "006120",
     "메리츠금융지주": "138040",
+    "두산": "000150",
+    "두산에너빌리티": "034020",
+    "두산로보틱스": "454910",
+    "현대차": "005380",
+    "기아": "000270",
     "엔비디아": "NVDA",
     "브로드컴": "AVGO",
     "마이크로소프트": "MSFT",
@@ -97,11 +135,62 @@ SCAN_UNIVERSE = [
 
 
 def _search_kr_ticker_naver(query: str) -> Optional[Dict[str, str]]:
-    """네이버 자동완성 API로 한글 국내 종목명 -> {code, name} 변환."""
+    """네이버 자동완성 + 검색 페이지 폴백으로 한글 국내 종목명 -> {code, name} 변환."""
     cleaned = (query or "").strip()
     key = cleaned.lower()
     if not key:
         return None
+    if key in KR_SEARCH_CACHE:
+        cached_code = KR_SEARCH_CACHE[key]
+        return {"code": cached_code, "name": KN_NAMES.get(cached_code, cleaned)}
+
+    candidates: List[Dict[str, str]] = []
+    try:
+        resp = requests.get(
+            "https://ac.finance.naver.com/ac",
+            params={"q": cleaned, "q_enc": "utf-8", "st": "111", "r_format": "json", "r_enc": "utf-8"},
+            headers={"User-Agent": "Mozilla/5.0"},
+            timeout=3,
+        )
+        if resp.status_code == 200:
+            data = resp.json() or {}
+            items = data.get("items") or []
+            for group in items:
+                if not isinstance(group, list):
+                    continue
+                for entry in group:
+                    if not isinstance(entry, list) or len(entry) < 2:
+                        continue
+                    c0, c1 = str(entry[0]).strip(), str(entry[1]).strip()
+                    if re.fullmatch(r"\d{6}", c1):
+                        candidates.append({"code": c1, "name": c0 or cleaned})
+                    elif re.fullmatch(r"\d{6}", c0):
+                        candidates.append({"code": c0, "name": c1 or cleaned})
+    except Exception:
+        pass
+
+    if not candidates:
+        try:
+            resp2 = requests.get(
+                "https://finance.naver.com/search/searchList.naver",
+                params={"query": cleaned.encode("euc-kr", errors="ignore")},
+                headers={"User-Agent": "Mozilla/5.0"},
+                timeout=3.5,
+            )
+            if resp2.status_code == 200:
+                html_txt = resp2.content.decode("euc-kr", errors="ignore")
+                for code_m, name_m in re.findall(r'/item/main\.naver\?code=(\d{6})"[^>]*>([^<]+)</a>', html_txt):
+                    candidates.append({"code": code_m.strip(), "name": name_m.strip()})
+        except Exception:
+            pass
+
+    if candidates:
+        exact = next((c for c in candidates if c["name"].replace(" ", "") == cleaned.replace(" ", "")), None)
+        picked = exact or candidates[0]
+        KR_SEARCH_CACHE[key] = picked["code"]
+        KN_NAMES.setdefault(picked["code"], picked["name"])
+        return picked
+    return None
     if key in KR_SEARCH_CACHE:
         cached_code = KR_SEARCH_CACHE[key]
         return {"code": cached_code, "name": KN_NAMES.get(cached_code, cleaned)}
@@ -181,6 +270,7 @@ def _search_us_ticker_yahoo(query: str) -> Optional[Dict[str, str]]:
 
 
 def _resolve_ticker(raw_ticker: str) -> Dict[str, str]:
+    _ensure_krx_directory()
     cleaned = (raw_ticker or "").strip()
     upper = cleaned.upper()
     if upper in KR_NAME_TO_CODE:
@@ -604,11 +694,31 @@ def _analyze_ticker(raw_ticker: str) -> Dict[str, Any]:
     }
 
 
+def _format_korean_datetime(dt: datetime) -> str:
+    h = dt.hour
+    m = dt.minute
+    if h == 0:
+        period, disp_h = "밤", 12
+    elif h < 6:
+        period, disp_h = "새벽", h
+    elif h < 12:
+        period, disp_h = "오전", h
+    elif h == 12:
+        period, disp_h = "낮", 12
+    elif h < 18:
+        period, disp_h = "오후", h - 12
+    elif h < 21:
+        period, disp_h = "저녁", h - 12
+    else:
+        period, disp_h = "밤", h - 12
+    return f"{dt.month}월 {dt.day}일 {period} {disp_h}시 {m:02d}분"
+
+
 def _build_macro_payload() -> Dict[str, Any]:
-    now_str = datetime.now().strftime("%Y.%m.%d %H:%M KST")
     today_cal = datetime.now()
+    now_str = _format_korean_datetime(today_cal)
     weekdays = ["월", "화", "수", "목", "금", "토", "일"]
-    cal_date = f"{today_cal.year}년 {today_cal.month}월 {today_cal.day}일 ({weekdays[today_cal.weekday()]})"
+    cal_date = f"{today_cal.month}월 {today_cal.day}일 ({weekdays[today_cal.weekday()]})"
 
     symbols = {
         "sp500": "^GSPC",
@@ -676,9 +786,22 @@ def _build_macro_payload() -> Dict[str, Any]:
     hist_stats = _record_and_rank_macro_history({"hy_oas": hy_oas, "wresbal_t": res_t, "rrp_b": rrp_b, "tga_b": tga_b, "us10y": y10_v["val"]})
 
     liq_state = "도움 쪽" if (res_t is not None and res_t >= 3.15) else ("부담 쪽" if (res_t is not None and res_t < 2.85) else "보통")
-    liq_desc = f"지급준비금 {res_t:.2f}조 달러" if res_t is not None else f"VIX {vix_val:.1f} · 위험선호"
+    res_pct_txt = f" · 과거 대비 상위 {100 - hist_stats['res_percentile']}%" if "res_percentile" in hist_stats else ""
+    liq_desc = (
+        f"지급준비금 {res_t:.2f}조$ · 역레포 {rrp_b:.0f}B · TGA {tga_b:.0f}B{res_pct_txt}"
+        if (res_t is not None and rrp_b is not None and tga_b is not None)
+        else (f"지급준비금 {res_t:.2f}조 달러{res_pct_txt}" if res_t is not None else "연준 3대 유동성 지표 집계 중")
+    )
     rate_state = "도움 쪽" if y10_v["val"] < 4.25 else "부담 쪽" if y10_v["val"] > 4.45 else "보통"
-    credit_state = "도움 쪽" if (hy_oas is not None and hy_oas <= 3.60) else ("부담 쪽" if (hy_oas is not None and hy_oas >= 4.50) else "보통")
+
+    hy_chg = quotes.get("hyg", {"chg": 0.0})["chg"]
+    credit_state = (
+        ("도움 쪽" if hy_oas <= 3.60 else ("부담 쪽" if hy_oas >= 4.50 else "보통"))
+        if hy_oas is not None
+        else ("도움 쪽" if hy_chg >= 0 else "부담 쪽")
+    )
+    hy_pct_txt = f" (누적 백분위 {hist_stats['hy_percentile']}%)" if "hy_percentile" in hist_stats else ""
+    credit_desc = f"HY OAS {hy_oas:.2f}%{hy_pct_txt}" if hy_oas is not None else f"HYG 회사채 {hy_chg:+.2f}%"
     oil_state = "도움 쪽" if wti_v["val"] < 73.0 else "부담 쪽" if wti_v["val"] > 82.0 else "보통"
 
     raw_headline = ""
@@ -710,24 +833,26 @@ def _build_macro_payload() -> Dict[str, Any]:
             {"label": "국제 금 (Gold)", "value": f"${gold_v['val']:,.1f}", "chg": gold_v["chg"]},
         ],
         "mood": [
-            {"name": "유동성", "status": liq_state, "desc": liq_desc},
-            {"name": "금리", "status": rate_state, "desc": f"미 10년물 {y10_v['val']:.2f}%"},
-            {"name": "신용 스프레드", "status": credit_state, "desc": f"OAS {hy_oas:.2f}%" if hy_oas is not None else "하이일드 회사채 안정"},
-            {"name": "유가", "status": oil_state, "desc": f"WTI ${wti_v['val']:.1f}"},
+            {"name": "유동성", "status": liq_state, "source": "연준 H.4.1", "desc": liq_desc},
+            {"name": "금리", "status": rate_state, "source": "미 국채 10Y", "desc": f"미 10년물 {y10_v['val']:.2f}%"},
+            {"name": "신용 스프레드", "status": credit_state, "source": "ICE BofA HY", "desc": credit_desc},
+            {"name": "유가", "status": oil_state, "source": "NYMEX WTI", "desc": f"WTI ${wti_v['val']:.1f}"},
         ],
         "nextEvent": "미 PCE 물가지수 · 주간 신규실업수당 청구건수 및 주요 빅테크 실적 발표 대기",
         "newsOneLine": headline,
         "mustKnowNews": [
-            f"미 10년물 국채금리 {y10_v['val']:.2f}%({y10_v['chg']:+.2f}%) 움직임에 따라 성장주와 가치주 간 순환매 속도가 결정됩니다.",
-            f"원/달러 환율 {fx_v['val']:,.1f}원 구간에서 외국인 현·선물 수급 방향이 코스피({ks_v['val']:,.2f}) 탄력을 좌우합니다.",
+            f"미 10년물 국채금리 {y10_v['val']:.2f}%({y10_v['chg']:+.2f}%) 움직임에 따라 성장주와 가치주 간 순환매 속도가 결정되고 있습니다.",
+            f"원/달러 환율 {fx_v['val']:,.1f}원 구간에서 외국인 현·선물 수급 방향이 코스피({ks_v['val']:,.2f}) 탄력을 좌우하고 있습니다.",
             f"WTI 유가(${wti_v['val']:.2f}) 안정과 금(${gold_v['val']:,.1f}) 강세가 공존합니다.",
         ],
         "assetStrength": [
-            {"name": "미국 성장주 (나스닥)", "chg": nq_v["chg"], "score": min(95, max(20, int(65 + nq_v["chg"] * 12)))},
-            {"name": "디지털 자산 (비트코인)", "chg": btc_v["chg"], "score": min(95, max(20, int(62 + btc_v["chg"] * 8)))},
-            {"name": "안전자산 (국제 금)", "chg": gold_v["chg"], "score": min(95, max(20, int(58 + gold_v["chg"] * 12)))},
-            {"name": "국내 대형주 (코스피)", "chg": ks_v["chg"], "score": min(95, max(20, int(55 + ks_v["chg"] * 12)))},
-            {"name": "원자재 (WTI 유가)", "chg": wti_v["chg"], "score": min(95, max(20, int(48 + wti_v["chg"] * 10)))},
+            {"name": "S&P 500", "chg": sp_v["chg"], "score": min(95, max(20, int(64 + sp_v["chg"] * 12)))},
+            {"name": "나스닥", "chg": nq_v["chg"], "score": min(95, max(20, int(65 + nq_v["chg"] * 12)))},
+            {"name": "코스피", "chg": ks_v["chg"], "score": min(95, max(20, int(55 + ks_v["chg"] * 12)))},
+            {"name": "금 선물", "chg": gold_v["chg"], "score": min(95, max(20, int(58 + gold_v["chg"] * 12)))},
+            {"name": "WTI 유가", "chg": wti_v["chg"], "score": min(95, max(20, int(48 + wti_v["chg"] * 10)))},
+            {"name": "달러 (원/달러)", "chg": fx_v["chg"], "score": min(95, max(20, int(50 + fx_v["chg"] * 10)))},
+            {"name": "비트코인", "chg": btc_v["chg"], "score": min(95, max(20, int(62 + btc_v["chg"] * 8)))},
         ],
         "todayCheck3": [
             f"① 개장 전 미 10년물 금리({y10_v['val']:.2f}%)와 원/달러 환율({fx_v['val']:,.1f}원)을 확인하십시오.",

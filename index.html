@@ -5,23 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>우리집 월가 · HOME WALL ST. v5.8</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" />
   <style>
     body {
       background-color: #F6F7F9;
       color: #0F172A;
       font-family: 'Pretendard', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       font-size: 14px;
-      line-height: 1.55;
       font-variant-numeric: tabular-nums;
       -webkit-font-smoothing: antialiased;
-    }
-
-    .font-mono, .tabular-nums {
-      font-variant-numeric: tabular-nums;
     }
 
     /* 라이트 아키텍처 오피스 바닥 16px 그리드 */
@@ -136,11 +132,10 @@
             <input
               id="tickerInput"
               type="text"
-              placeholder="종목명/티커 (엔비디아, 삼성전자, NVDA)"
-              class="px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#1B3664] w-52 sm:w-60 font-medium"
+              placeholder="종목명/티커 (예: 엔비디아, 삼성전자, NVDA)"
+              class="px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#1B3664] w-56 font-medium"
             />
             <button
-              id="searchSubmitBtn"
               type="submit"
               class="px-4 py-1.5 rounded-xl text-xs font-extrabold bg-[#1B3664] text-white hover:bg-[#14294D] cursor-pointer shadow-sm transition-colors"
             >
@@ -232,7 +227,7 @@
     </div>
   </header>
 
-  <!-- 인라인 알림 배너 (alert 대체) -->
+  <!-- 인라인 알림 배너 -->
   <div id="statusBanner" class="hidden max-w-7xl mx-auto px-5 pt-3">
     <div id="statusBannerInner" class="px-3.5 py-2 rounded-xl border text-xs font-bold flex items-center justify-between gap-2"></div>
   </div>
@@ -306,10 +301,9 @@
     </section>
 
     <!-- ================================================================
-         TAB 2: 🏢 통합 리서치센터
+         TAB 2: 🏢 통합 리서치센터 (원본 캐릭터 · 부스 · 지표)
          ================================================================ -->
     <section id="panelMain" class="hidden space-y-4">
-      <!-- 1F 통유리 오피스 (3개 부스 나란히 고정 3열) -->
       <div class="bg-white border border-slate-300 rounded-2xl p-3.5 shadow-sm">
         <div class="flex items-center justify-between pb-2 mb-2.5 border-b border-slate-200">
           <span class="font-mono text-[11px] font-extrabold text-[#1B3664] tracking-wider">
@@ -354,13 +348,13 @@
     </section>
 
     <!-- ================================================================
-         TAB 3: ⚡ 트레이딩룸 (캐릭터 부스 없음)
+         TAB 3: ⚡ 트레이딩룸
          ================================================================ -->
     <section id="panelTrading" class="hidden space-y-4">
       <div id="inbeomBriefingCard" class="bg-white border-2 border-emerald-300 rounded-2xl p-4 shadow-sm"></div>
       <div id="preTradeStrip" class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs"></div>
 
-      <!-- 보유 종목(포트폴리오) & 섹터 비중 경고 (접이식 바) -->
+      <!-- 보유 종목(포트폴리오) & 섹터 비중 경고 -->
       <details class="bg-white border border-slate-300 rounded-2xl shadow-sm group">
         <summary class="px-4 py-3 cursor-pointer flex items-center justify-between text-xs font-extrabold text-slate-900 select-none">
           <span>💼 내 보유 종목(포트폴리오) &amp; 비중 경고</span>
@@ -520,29 +514,9 @@
 
   <script>
     // =========================================================================
-    // 1. 내장 샘플 데이터 + 20초 메모리 TTL 캐시 + 한글 기본 매핑
+    // 1. 내장 샘플 데이터 + 20초 메모리 TTL 캐시
     // =========================================================================
     const QUICK_TICKERS = ["NVDA", "AVGO", "MSFT", "PLTR", "QLD", "SOXX", "005930", "000660"];
-    const KO_NAME_MAP = {
-      "애플": "AAPL",
-      "엔비디아": "NVDA",
-      "브로드컴": "AVGO",
-      "마이크로소프트": "MSFT",
-      "팔란티어": "PLTR",
-      "테슬라": "TSLA",
-      "아마존": "AMZN",
-      "알파벳": "GOOGL",
-      "구글": "GOOGL",
-      "메타": "META",
-      "AMD": "AMD",
-      "에이엠디": "AMD",
-      "넷플릭스": "NFLX",
-      "코스트코": "COST",
-      "삼성전자": "005930",
-      "SK하이닉스": "000660",
-      "SK디스커버리": "006120",
-      "메리츠금융지주": "138040"
-    };
     const CACHE_TTL_MS = 20000;
     const apiCache = new Map();
     const npcPos = {};
@@ -790,10 +764,28 @@
       filterQuery: ""
     };
 
+    function formatKoreanNow(dateObj = new Date()) {
+      const h = dateObj.getHours();
+      const m = String(dateObj.getMinutes()).padStart(2, "0");
+      let period = "밤";
+      let dispH = 12;
+      if (h === 0) { period = "밤"; dispH = 12; }
+      else if (h < 6) { period = "새벽"; dispH = h; }
+      else if (h < 12) { period = "오전"; dispH = h; }
+      else if (h === 12) { period = "낮"; dispH = 12; }
+      else if (h < 18) { period = "오후"; dispH = h - 12; }
+      else if (h < 21) { period = "저녁"; dispH = h - 12; }
+      else { period = "밤"; dispH = h - 12; }
+      return `${dateObj.getMonth() + 1}월 ${dateObj.getDate()}일 ${period} ${dispH}시 ${m}분`;
+    }
+
     const SAMPLE_MACRO = {
-      updatedAt: "실시간 동기화 대기 · 1시간 자동 갱신",
-      calendarDate: new Date().toLocaleDateString("ko-KR", { year: "numeric", month: "long", day: "numeric", weekday: "short" }),
-      historySamples: 12,
+      updatedAt: formatKoreanNow(),
+      calendarDate: (() => {
+        const d = new Date();
+        const w = ["일", "월", "화", "수", "목", "금", "토"][d.getDay()];
+        return `${d.getMonth() + 1}월 ${d.getDate()}일 (${w})`;
+      })(),
       oneLineSummary: "미 10년물 국채금리 안정과 AI·반도체 실적 기대가 위험선호 심리를 지지하고 있으나, 환율 변동성과 단기 고점 부담이 상단 속도를 조절하는 장세입니다.",
       top6: [
         { id: "sp500", label: "S&P 500", value: "5,985.40", chg: 0.54 },
@@ -804,10 +796,10 @@
         { id: "btc", label: "비트코인 (BTC)", value: "$96,420", chg: 1.45 }
       ],
       mood: [
-        { name: "유동성", status: "도움 쪽", source: "연준 H.4.1", desc: "지급준비금 3.22조 달러 · 시중 유동성 양호", detail: "연준 지급준비금(WRESBAL)·역레포·TGA 잔고를 합산해 단기 자금시장 경색 여부를 판정합니다." },
-        { name: "금리", status: "보통", source: "미 국채 10Y", desc: "미 10년물 4.28% · 중립 레인지", detail: "미국 10년물 국채금리가 4.45% 이하에서 안정되면 성장주 밸류에이션 부담이 완화됩니다." },
-        { name: "신용 스프레드", status: "도움 쪽", source: "ICE BofA HY", desc: "OAS 3.12% · 회사채 위험선호", detail: "하이일드(투기등급) 회사채 가산금리(OAS)가 낮을수록 기업 부도 위험과 금융 스트레스가 낮습니다." },
-        { name: "유가", status: "도움 쪽", source: "NYMEX WTI", desc: "WTI $69.8 · 인플레 안정권", detail: "국제유가 $73 미만은 기대인플레이션 자극을 줄여 연준의 완화적 스탠스를 지지합니다." }
+        { name: "유동성", status: "도움 쪽", source: "연준 H.4.1", desc: "지급준비금 3.21조$ · 역레포 140B · TGA 780B" },
+        { name: "금리", status: "보통", source: "미 국채 10Y", desc: "미 10년물 4.28%" },
+        { name: "신용 스프레드", status: "도움 쪽", source: "ICE BofA HY", desc: "HY OAS 3.12%" },
+        { name: "유가", status: "도움 쪽", source: "NYMEX WTI", desc: "WTI $69.8" }
       ],
       nextEvent: "미 PCE 물가지수 · 주간 신규실업수당 청구건수 및 주요 빅테크 실적 발표 대기",
       newsOneLine: "미 연준 위원들의 완만한 금리 경로 시사 속에 반도체·AI 대형주가 지수 하단을 지지했습니다.",
@@ -817,13 +809,13 @@
         "WTI 유가($69.80) 하향 안정과 국제 금($2,665.4) 강세가 동반되며 인플레이션 둔화 기대와 헤지 수요가 공존합니다."
       ],
       assetStrength: [
-        { name: "미국 성장주 (나스닥)", chg: 0.78, score: 78 },
-        { name: "미국 대형주 (S&P 500)", chg: 0.54, score: 71 },
-        { name: "국내 대형주 (코스피)", chg: 0.62, score: 66 },
-        { name: "디지털 자산 (비트코인)", chg: 1.45, score: 74 },
-        { name: "안전자산 (국제 금)", chg: 0.41, score: 65 },
-        { name: "원자재 (WTI 유가)", chg: -0.65, score: 42 },
-        { name: "달러/원 (환율)", chg: -0.25, score: 48 }
+        { name: "S&P 500", chg: 0.54, score: 71 },
+        { name: "나스닥", chg: 0.78, score: 78 },
+        { name: "코스피", chg: 0.62, score: 66 },
+        { name: "금 선물", chg: 0.41, score: 65 },
+        { name: "WTI 유가", chg: -0.65, score: 42 },
+        { name: "달러 (원/달러)", chg: -0.25, score: 48 },
+        { name: "비트코인", chg: 1.45, score: 74 }
       ],
       todayCheck3: [
         "① 개장 전 미 10년물 금리(4.28%)와 원/달러 환율(1,384.5원)이 전일 고점을 돌파하는지 확인하십시오.",
@@ -833,13 +825,13 @@
     };
 
     const ASSET_STRENGTH_ORDER = [
-      "나스닥",
       "S&P",
+      "나스닥",
       "코스피",
-      "비트코인",
       "금",
       "유가",
-      "환율"
+      "달러",
+      "비트코인"
     ];
 
     function sortAssetsFixedOrder(list) {
@@ -1222,84 +1214,63 @@
     }
 
     // =========================================================================
-    // 6. 종목 조회 (한글 미국·국내 전 종목 자동 해석 + 20초 캐시 + 폴백)
+    // 6. 종목 조회 (한글 미국·국내 전 종목 자동검색 연동)
     // =========================================================================
-    async function loadTicker(rawTicker, autoMeet = true, moveToResearch = false) {
-      const cleaned = (rawTicker || "").trim();
-      if (!cleaned) return;
-      const mapped = KO_NAME_MAP[cleaned] || KO_NAME_MAP[cleaned.toUpperCase()] || cleaned;
-      const cacheKey = mapped.toUpperCase();
+    async function loadTicker(rawTicker, autoMeet = true) {
+      const query = (rawTicker || "").trim();
+      if (!query) return;
+      const symbol = query.toUpperCase();
 
-      const cached = apiCache.get(cacheKey);
+      const cached = apiCache.get(symbol);
       if (cached && Date.now() - cached.ts < CACHE_TTL_MS) {
         state.current = cached.data;
         state.currency = cached.data.currency;
         syncCalcDefaults();
-        if (moveToResearch) switchTab("MAIN");
+        if (state.activeTab === "MACRO") switchTab("MAIN");
         else renderAll();
         if (autoMeet && state.activeTab === "MAIN") triggerAutoMeeting();
         return;
       }
 
-      const submitBtn = document.getElementById("searchSubmitBtn");
-      if (submitBtn) {
-        submitBtn.disabled = true;
-        submitBtn.textContent = "조회 중...";
-      }
-
-      let serverReachable = false;
       try {
-        let res = await fetch(`/api/quote/${encodeURIComponent(mapped)}`);
-        if (res.status === 405 || res.status === 404) {
-          const resQ = await fetch(`/api/quote?ticker=${encodeURIComponent(mapped)}`);
-          if (resQ.ok || resQ.status === 404) res = resQ;
-        }
-        if (res.ok) {
-          serverReachable = true;
-          const json = await res.json();
-          if (json && json.ticker) {
-            SAMPLE_STOCKS[json.ticker] = json;
-            apiCache.set(cacheKey, { data: json, ts: Date.now() });
-            apiCache.set(json.ticker, { data: json, ts: Date.now() });
-            state.current = json;
-            state.currency = json.currency || "USD";
-            syncCalcDefaults();
-            if (moveToResearch) switchTab("MAIN");
-            else renderAll();
-            showBanner(`✅ ${json.name} (${json.ticker}) 실시간 데이터 조회 완료`, "ok");
-            if (autoMeet && state.activeTab === "MAIN") triggerAutoMeeting();
-            return;
-          }
-        } else if (res.status === 404) {
-          serverReachable = true;
+        let res = await fetch(`/api/quote/${encodeURIComponent(query)}`);
+        if (!res.ok) res = await fetch(`/api/quote?ticker=${encodeURIComponent(query)}`);
+        if (!res.ok) throw new Error("not_found");
+        const json = await res.json();
+        if (json && json.ticker) {
+          SAMPLE_STOCKS[json.ticker] = json;
+          apiCache.set(symbol, { data: json, ts: Date.now() });
+          apiCache.set(json.ticker, { data: json, ts: Date.now() });
+          state.current = json;
+          state.currency = json.currency || "USD";
+          syncCalcDefaults();
+          if (state.activeTab === "MACRO") switchTab("MAIN");
+          else renderAll();
+          if (autoMeet && state.activeTab === "MAIN") triggerAutoMeeting();
+          return;
         }
       } catch (e) {
-        serverReachable = false;
-      } finally {
-        if (submitBtn) {
-          submitBtn.disabled = false;
-          submitBtn.textContent = "종목 조회";
-        }
+        // 오프라인/미리보기 폴백
       }
 
-      if (SAMPLE_STOCKS[cacheKey]) {
-        const data = SAMPLE_STOCKS[cacheKey];
-        apiCache.set(cacheKey, { data, ts: Date.now() });
-        state.current = data;
-        state.currency = data.currency;
+      const foundSample = SAMPLE_STOCKS[symbol] || Object.values(SAMPLE_STOCKS).find(
+        (s) => s.name.replace(/\s+/g, "").toLowerCase() === query.replace(/\s+/g, "").toLowerCase()
+      );
+      if (foundSample) {
+        apiCache.set(symbol, { data: foundSample, ts: Date.now() });
+        state.current = foundSample;
+        state.currency = foundSample.currency;
         syncCalcDefaults();
-        if (moveToResearch) switchTab("MAIN");
+        if (state.activeTab === "MACRO") switchTab("MAIN");
         else renderAll();
         if (autoMeet && state.activeTab === "MAIN") triggerAutoMeeting();
-      } else if (serverReachable) {
-        showBanner(`'${cleaned}' 종목을 찾을 수 없습니다. 정확한 종목명이나 티커/6자리 코드를 확인해 주세요.`, "warn");
       } else {
-        showBanner(`'${cleaned}'은 내장 샘플에 없습니다. 로컬 API 서버 연결 시 실시간 조회됩니다.`, "warn");
+        showBanner(`'${query}' 종목을 찾지 못했습니다. 정확한 종목명 또는 티커를 확인해 주세요.`, "warn");
       }
     }
 
     // =========================================================================
-    // 7. UI 렌더링 (통합 리서치센터)
+    // 7. UI 렌더링
     // =========================================================================
     function renderQuickChips() {
       document.getElementById("quickChips").innerHTML = QUICK_TICKERS.map((t) => {
@@ -1308,7 +1279,7 @@
         return `
           <button
             type="button"
-            onclick="loadTicker('${t}', true, state.activeTab === 'MACRO')"
+            onclick="loadTicker('${t}', true)"
             class="px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap border cursor-pointer transition-colors ${
               active ? "bg-[#1B3664] text-white border-[#1B3664]" : "bg-white text-slate-700 border-slate-300 hover:border-slate-500"
             }"
@@ -1324,7 +1295,7 @@
 
       const avgStoch = ((d.stoch.short.k + d.stoch.mid.k + d.stoch.long.k) / 3).toFixed(1);
       let jangungReasonHtml = "";
-      if (v.jangung === "거부" || v.jangung === "보류") {
+      if (v.jangung === "거부") {
         const reasonTxt = d.jangungReason ||
           `매도 거래량 우세(RVOL ${sp.rvol}x / 매수압력 ${sp.buyPressure}%) 및 중심선(${fmtMoney(d.pivot.p)}) 하회로 하락 압력 우세`;
         jangungReasonHtml = `
@@ -1537,7 +1508,7 @@
     }
 
     // =========================================================================
-    // 7-2. 오늘의 시장 (달력 메모 스타일 매크로)
+    // 7-2. 오늘의 시장 (달력 메모 스타일 매크로 · 7종목 고정 순서)
     // =========================================================================
     function moodPillCls(status) {
       if (status === "도움 쪽") return "bg-emerald-50 text-emerald-800 border-emerald-300";
@@ -1579,33 +1550,39 @@
       const bodyEl = document.getElementById("macroBodyContainer");
       if (!bodyEl) return;
 
-      const histNote = m.historySamples ? ` · 누적 학습 ${m.historySamples}회` : "";
       if (dateEl) dateEl.textContent = m.calendarDate;
-      if (updEl) updEl.textContent = `기준 시각: ${m.updatedAt} · 1시간(60분) 자동 업데이트${histNote}`;
-
-      const moodSourceFallback = {
-        "유동성": { source: "연준 H.4.1", detail: "연준 지급준비금(WRESBAL)·역레포·TGA 잔고를 합산해 단기 자금시장 경색 여부를 판정합니다." },
-        "금리": { source: "미 국채 10Y", detail: "미국 10년물 국채금리가 4.45% 이하에서 안정되면 성장주 밸류에이션 부담이 완화됩니다." },
-        "신용 스프레드": { source: "ICE BofA HY", detail: "하이일드(투기등급) 회사채 가산금리(OAS)가 낮을수록 기업 부도 위험과 금융 스트레스가 낮습니다." },
-        "유가": { source: "NYMEX WTI", detail: "국제유가 $73 미만은 기대인플레이션 자극을 줄여 연준의 완화적 스탠스를 지지합니다." }
-      };
+      if (updEl) updEl.textContent = `기준 시각: ${m.updatedAt} · 1시간 자동 업데이트`;
 
       const orderedAssets = sortAssetsFixedOrder(m.assetStrength);
+      const moodSourceFallback = {
+        "유동성": { source: "연준 H.4.1", detail: "지급준비금(WRESBAL)·역레포·TGA 잔고를 합산해 시중 달러 유동성 여력을 판정합니다." },
+        "금리": { source: "미 국채 10Y", detail: "미국 10년물 국채금리 수준과 방향성으로 성장주 할인율 압력을 진단합니다." },
+        "신용 스프레드": { source: "ICE BofA HY", detail: "하이일드(투기등급) 회사채 가산금리(OAS)로 기업 신용 리스크를 측정합니다." },
+        "유가": { source: "NYMEX WTI", detail: "서부텍사스산원유(WTI) 가격으로 기대인플레이션 자극 여부를 확인합니다." }
+      };
 
       bodyEl.innerHTML = `
         <div class="p-5 sm:p-6 rounded-2xl bg-amber-50/75 border border-amber-200 space-y-2">
           <div class="text-xs font-black tracking-wider text-amber-900 uppercase">📌 오늘의 시장 한 줄 요약</div>
-          <p class="text-base sm:text-lg font-extrabold text-slate-900 leading-relaxed break-keep">${m.oneLineSummary}</p>
+          <p class="text-[15px] sm:text-base font-extrabold text-slate-900 leading-relaxed break-keep">${m.oneLineSummary}</p>
         </div>
+
         <div class="space-y-3">
           <div class="text-xs font-black text-slate-500 tracking-wider uppercase">📊 핵심 시장 지표 6</div>
           <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
             ${m.top6.map((item) => {
               const isPos = Number(item.chg) >= 0;
+              let mainValHtml = `<div class="text-base sm:text-lg font-black font-mono text-[#1B3664] break-keep">${item.value}</div>`;
+              if (item.id === "fng") {
+                const match = String(item.value).match(/^(\d+)\s*(\(.*\))?$/);
+                if (match) {
+                  mainValHtml = `<div class="flex items-baseline gap-1.5 flex-wrap"><span class="text-lg sm:text-xl font-black font-mono text-[#1B3664]">${match[1]}</span>${match[2] ? `<span class="text-xs font-bold text-slate-600">${match[2]}</span>` : ""}</div>`;
+                }
+              }
               return `
                 <div class="p-4 rounded-2xl bg-white border border-stone-200 shadow-2xs space-y-1.5">
                   <div class="text-xs font-bold text-slate-500">${item.label}</div>
-                  <div class="text-base sm:text-lg font-black font-mono text-[#1B3664] break-keep">${item.value}</div>
+                  ${mainValHtml}
                   ${item.isScore
                     ? `<div class="text-[11px] font-bold text-slate-500">${item.subLabel || "CNN 공식 심리"}</div>`
                     : `<div class="text-xs font-extrabold font-mono ${isPos ? "text-emerald-700" : "text-rose-700"}">${isPos ? "▲ +" : "▼ "}${item.chg}%</div>`}
@@ -1613,33 +1590,34 @@
             }).join("")}
           </div>
         </div>
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div class="lg:col-span-7 p-5 rounded-2xl bg-white border border-stone-200 space-y-3.5">
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div class="p-5 rounded-2xl bg-white border border-stone-200 space-y-3.5">
             <div class="flex items-center justify-between gap-2">
-              <div class="text-xs font-black text-slate-500 tracking-wider uppercase">🌤️ 시장 분위기 4대 축 (원천 데이터 진단)</div>
-              <span class="text-[11px] font-bold text-slate-400">FRED · 국채 · 원자재 실시간</span>
+              <div class="text-xs font-black text-slate-500 tracking-wider uppercase">🌤️ 시장 분위기 4대 축</div>
+              ${m.historySamples ? `<span class="text-[11px] font-bold text-slate-400">누적 학습 ${m.historySamples}회</span>` : ""}
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               ${m.mood.map((md) => {
-                const fb = moodSourceFallback[md.name] || { source: "공식 지표", detail: "" };
-                const srcBadge = md.source || fb.source;
-                const detailTxt = md.detail || fb.detail;
+                const fb = moodSourceFallback[md.name] || { source: "거시 지표", detail: "" };
+                const srcLabel = md.source || fb.source;
                 return `
-                  <div class="p-3.5 rounded-xl bg-stone-50 border border-stone-200 space-y-2">
+                  <div class="p-3.5 rounded-xl bg-stone-50 border border-stone-200 space-y-1.5">
                     <div class="flex items-center justify-between gap-2">
                       <div class="flex items-center gap-1.5 flex-wrap">
-                        <span class="text-sm font-black text-slate-900">${md.name}</span>
-                        <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-[#1B3664]/10 text-[#1B3664] border border-[#1B3664]/20">${srcBadge}</span>
+                        <span class="text-xs font-black text-slate-900">${md.name}</span>
+                        <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-200/80 text-slate-700">${srcLabel}</span>
                       </div>
                       <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold border whitespace-nowrap ${moodPillCls(md.status)}">${md.status}</span>
                     </div>
-                    <div class="text-xs font-bold text-slate-800">${md.desc}</div>
-                    ${detailTxt ? `<p class="text-[11px] text-slate-500 leading-relaxed break-keep">${detailTxt}</p>` : ""}
+                    <div class="text-xs font-extrabold text-slate-800">${md.desc}</div>
+                    ${fb.detail ? `<p class="text-[11px] text-slate-500 leading-snug break-keep">${fb.detail}</p>` : ""}
                   </div>`;
               }).join("")}
             </div>
           </div>
-          <div class="lg:col-span-5 p-5 rounded-2xl bg-white border border-stone-200 flex flex-col justify-between gap-4">
+
+          <div class="p-5 rounded-2xl bg-white border border-stone-200 flex flex-col justify-between gap-4">
             <div class="space-y-1.5">
               <div class="text-xs font-black text-[#1B3664] tracking-wider uppercase">🗓️ 다음 주요 일정</div>
               <p class="text-sm font-bold text-slate-800 leading-relaxed break-keep">${m.nextEvent}</p>
@@ -1650,12 +1628,10 @@
             </div>
           </div>
         </div>
-        <div class="p-5 rounded-2xl bg-white border border-stone-200 space-y-3.5">
-          <div class="flex items-center justify-between gap-2">
-            <div class="text-xs font-black text-slate-500 tracking-wider uppercase">⚖️ 7대 핵심 자산 강약 비교 (고정 정렬)</div>
-            <span class="text-[11px] font-bold text-slate-400">나스닥 → S&amp;P → 코스피 → 비트코인 → 금 → 유가 → 환율</span>
-          </div>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-3">
+
+        <div class="p-5 rounded-2xl bg-white border border-stone-200 space-y-3.5 pt-4 border-t border-dashed border-stone-300">
+          <div class="text-xs font-black text-slate-500 tracking-wider uppercase">⚖️ 7대 핵심 자산 강약 비교</div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">
             ${orderedAssets.map((as) => {
               const isPos = Number(as.chg) >= 0;
               return `
@@ -1671,6 +1647,7 @@
             }).join("")}
           </div>
         </div>
+
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <div class="p-5 rounded-2xl bg-white border border-stone-200 space-y-3">
             <div class="text-xs font-black text-[#1B3664] tracking-wider uppercase">🗞️ 꼭 알아둘 시장 뉴스</div>
@@ -1866,7 +1843,7 @@
     function renderDiscoveryTab() {
       renderDiscoveryFilters();
       const all = Object.values(SAMPLE_STOCKS)
-        .filter((s) => s.discovery && s.discovery.verdict === "편입 후보")
+        .filter((s) => s.discovery.verdict === "편입 후보")
         .sort((a, b) => b.discovery.total - a.discovery.total);
       const q = (state.filterQuery || "").trim().toLowerCase();
 
@@ -1913,7 +1890,7 @@
 
     function sendToTab(ticker, tab) {
       switchTab(tab);
-      loadTicker(ticker, tab === "MAIN", false);
+      loadTicker(ticker, tab === "MAIN");
       showBanner(`${ticker} 종목을 ${tab === "MAIN" ? "통합 리서치센터" : "트레이딩룸"}으로 불러왔습니다.`, "ok");
     }
 
@@ -1962,7 +1939,7 @@
       e.preventDefault();
       const input = document.getElementById("tickerInput");
       if (input.value.trim()) {
-        loadTicker(input.value.trim(), true, true);
+        loadTicker(input.value.trim(), true);
         input.value = "";
       }
     });
