@@ -227,7 +227,6 @@
           <div id="summaryChange" class="text-xs font-bold text-emerald-700">+2.42% (전일 대비)</div>
         </div>
       </div>
-      <!-- 항상 펼쳐진 3열 상세 브리핑 (연우 + 장웅 + 인범) -->
       <!-- 항상 펼쳐진 2열 상세 브리핑 (연우 + 장웅) -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <article id="yeonuBriefingCard" class="bg-white border border-blue-200 rounded-2xl p-4 shadow-sm flex flex-col gap-3 text-xs"></article>
@@ -702,8 +701,6 @@
 
     // =========================================================================
     // 3. 원본 픽셀 아트 NPC SVG 100% 복원
-    //    (연우: 갈색 웨이브 단발·안경 없음·네이비 수트·핑크 리본·서류철 /
-    //     장웅: 헤드셋·화이트 셔츠·앰버 조끼 / 인범: 차콜 수트·에메랄드 넥타이·체크보드)
     // =========================================================================
     function getPixelSVG(role, isLead) {
       if (!isLead) {
@@ -736,7 +733,6 @@
       }
 
       if (role === "scouter") {
-        // 연우 팀장: 여성, 웨이브 단발, 안경 없음, 네이비 수트, 핑크 리본, 서류철
         return `
           <svg viewBox="0 0 32 34" class="w-9 h-10 overflow-visible npc-bob" shape-rendering="crispEdges">
             <rect x="7" y="31" width="18" height="2" fill="rgba(0,0,0,0.4)" />
@@ -771,7 +767,6 @@
       }
 
       if (role === "sniper") {
-        // 장웅 팀장: 헤드셋, 화이트 셔츠, 앰버 조끼
         return `
           <svg viewBox="0 0 32 34" class="w-9 h-10 overflow-visible npc-bob" shape-rendering="crispEdges">
             <rect x="7" y="31" width="18" height="2" fill="rgba(0,0,0,0.4)" />
@@ -798,7 +793,6 @@
           </svg>`;
       }
 
-      // 인범 팀장: 차콜 수트, 에메랄드 넥타이, 체크보드
       return `
         <svg viewBox="0 0 32 34" class="w-9 h-10 overflow-visible npc-bob" shape-rendering="crispEdges">
           <rect x="7" y="31" width="18" height="2" fill="rgba(0,0,0,0.4)" />
@@ -823,7 +817,7 @@
     }
 
     // =========================================================================
-    // 4. 1F 통유리 부스 구성 (원본 좌표 복원 + z-index 1~10으로 z-50 헤더 하단 유지)
+    // 4. 1F 통유리 부스 구성
     // =========================================================================
     const BOOTH_SPOTS = {
       deskL: { x: 20, y: 84, line: "모니터 확인" },
@@ -1111,7 +1105,6 @@
       const isKr = d.market === "KR";
       const sp = d.supply;
 
-      // ① 장웅 팀장 거부 / 분할대기 구체적 사유 자동 진단
       const avgStoch = ((d.stoch.short.k + d.stoch.mid.k + d.stoch.long.k) / 3).toFixed(1);
       let jangungReasonHtml = "";
       if (v.jangung === "거부") {
@@ -1137,16 +1130,6 @@
           </div>`;
       }
 
-      // ② 인범 팀장 1·2차 분할 진입 타점 & 스탑 리밋(Stop-Limit) 트리거 자동 계산
-      const ep = d.entryPlan || {};
-      const e1Low = ep.entry1Low != null ? ep.entry1Low : Math.max(d.wma.wma20, d.pivot.p);
-      const e1High = ep.entry1High != null ? ep.entry1High : Math.max(e1Low, Math.min(d.price, Math.max(d.pivot.r1, e1Low * 1.006)));
-      const e2Low = ep.entry2Low != null ? ep.entry2Low : Math.min(d.wma.wma10, d.pivot.p);
-      const e2High = ep.entry2High != null ? ep.entry2High : Math.max(d.wma.wma10, d.pivot.p);
-      const stopTrig = ep.stopLimitTrigger != null ? ep.stopLimitTrigger : e1Low * 1.004;
-      const stopCap = ep.stopLimitCap != null ? ep.stopLimitCap : stopTrig * 1.003;
-      const cancelS1 = ep.cancelPrice != null ? ep.cancelPrice : d.pivot.s1;
-      // ② 인범 팀장 1·2차 분할 진입 타점 & 스탑 리밋(Stop-Limit) 트리거 자동 계산 (트레이딩룸 렌더링에서 사용)
       document.getElementById("dataSourceText").textContent = `${d.dataSource} · /api/quote 20초 캐시 · 환율 1$ = ${d.fxRate.toLocaleString()}원`;
       document.getElementById("currencyToggleBtn").textContent = state.currency === "USD" ? "🇺🇸 USD ($)" : "🇰🇷 KRW (원)";
       document.getElementById("strategySwingBtn").className = state.strategy === "swing"
@@ -1221,21 +1204,37 @@
         </div>
       `;
 
+      const isLongMode = state.strategy === "long";
+      const lt = d.stochLongTerm || {
+        daily: d.stoch.long,
+        weekly: { k: Number(((d.stoch.mid.k + d.stoch.long.k) / 2).toFixed(1)), d: Number(((d.stoch.mid.d + d.stoch.long.d) / 2).toFixed(1)) },
+        monthly: d.stoch.long
+      };
+      const stochRows = isLongMode
+        ? [
+            ["일봉 추세 (20-5-5)", lt.daily],
+            ["주봉 메인 (10-6-6)", lt.weekly],
+            ["월봉 대세 (10-6-6)", lt.monthly]
+          ]
+        : [
+            ["일봉 단기 (5-3-3)", d.stoch.short],
+            ["일봉 중기 (10-6-6)", d.stoch.mid],
+            ["일봉 장기 (20-5-5)", d.stoch.long]
+          ];
+      const allGolden = stochRows.every(([, s]) => s.k > s.d);
+      const allDead = stochRows.every(([, s]) => s.k < s.d);
+
       document.getElementById("stochCard").innerHTML = `
         <div class="flex items-center justify-between mb-2">
-          <span class="text-xs font-extrabold text-slate-900">📊 스토캐스틱 (%K / %D)</span>
-          ${d.stoch.short.k > d.stoch.short.d && d.stoch.mid.k > d.stoch.mid.d && d.stoch.long.k > d.stoch.long.d
+          <span class="text-xs font-extrabold text-slate-900">📊 스토캐스틱 (${isLongMode ? "주봉·월봉 장투" : "일봉 스윙"})</span>
+          ${allGolden
             ? `<span class="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-300">🔥 트리플 GC</span>`
-            : d.stoch.short.k < d.stoch.short.d && d.stoch.mid.k < d.stoch.mid.d && d.stoch.long.k < d.stoch.long.d
+            : allDead
               ? `<span class="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-rose-50 text-rose-800 border border-rose-300">⚠️ 트리플 DC</span>`
               : `<span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-slate-100 text-slate-600 border border-slate-200">혼조</span>`}
         </div>
         <div class="space-y-2 text-xs">
-          ${[
-            ["단기 (5-3-3)", d.stoch.short],
-            ["중기 (10-6-6)", d.stoch.mid],
-            ["장기 (20-5-5)", d.stoch.long]
-          ].map(([label, s]) => {
+          ${stochRows.map(([label, s]) => {
             const isGolden = s.k > s.d;
             return `
             <div>

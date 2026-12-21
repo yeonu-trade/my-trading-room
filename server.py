@@ -34,7 +34,7 @@ import numpy as np
 import requests
 from datetime import datetime, timedelta
 
-app = FastAPI(title="우리집 트레이딩룸 v5.7 API")
+app = FastAPI(title="우리집 트레이딩룸 v5.8 API")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -431,7 +431,7 @@ def send_telegram_message(text: str) -> dict:
 
 @app.post("/api/telegram/send")
 def api_telegram_send(payload: dict = Body(...)):
-    text = str(payload.get("text") or "🚀 [우리집 트레이딩룸 v5.7] 텔레그램 알림 연동 테스트 성공!").strip()
+    text = str(payload.get("text") or "🚀 [우리집 트레이딩룸 v5.8] 텔레그램 알림 연동 테스트 성공!").strip()
     return send_telegram_message(text)
 
 KR_NAME_TO_TICKER = {
@@ -551,10 +551,11 @@ def get_quote(ticker: str = Query("QLD"), interval: str = Query("15m")):
     if is_kr and hist_daily.empty:
         hist_daily = fetch_naver_daily_fallback(raw)
 
-    hist_daily = hist_daily.dropna(subset=["Close", "High", "Low"]) if not hist_daily.empty else hist_daily
+    hist_daily = hist_daily.dropna(subset=["Close", "High", "Low"]).copy() if not hist_daily.empty else hist_daily
     if hist_daily.empty:
         return {"error": f"종목 데이터를 찾을 수 없습니다: {ticker}"}
 
+    d15 = get_history_safe(yf_ticker, "5d", "15m")
     if interval == "1m":
         intra = get_history_safe(yf_ticker, "1d", "1m")
     elif interval == "5m":
@@ -568,7 +569,7 @@ def get_quote(ticker: str = Query("QLD"), interval: str = Query("15m")):
         else:
             intra = pd.DataFrame()
     else:
-        intra = get_history_safe(yf_ticker, "5d", "15m")
+        intra = d15
 
     df_calc = intra if len(intra) >= 25 else hist_daily
 
@@ -607,15 +608,40 @@ def get_quote(ticker: str = Query("QLD"), interval: str = Query("15m")):
             data_source = "Finnhub 실시간 + Yahoo 차트"
         news_items = fh_news
 
+    # 실시간 현재가(curr_price)를 일봉 마지막 봉에 동기화하여 장중에도 스토캐스틱·WMA가 증권사 일봉 차트와 실시간 일치하도록 반영
+    last_idx = hist_daily.index[-1]
+    hist_daily.at[last_idx, "Close"] = curr_price
+    if curr_price > float(hist_daily.at[last_idx, "High"]):
+        hist_daily.at[last_idx, "High"] = curr_price
+    if curr_price < float(hist_daily.at[last_idx, "Low"]):
+        hist_daily.at[last_idx, "Low"] = curr_price
+
     fx_rate = get_fx_rate_safe()
 
-    stoch_short = calc_stochastic(df_calc, 5, 3, 3)
-    stoch_mid = calc_stochastic(df_calc, 10, 6, 6)
-    stoch_long = calc_stochastic(df_calc, 20, 5, 5)
+    # 스토캐스틱은 증권사 일봉 차트와 100% 일치하도록 일봉(hist_daily) 기준으로 계산
+    stoch_df = hist_daily if len(hist_daily) >= 25 else df_calc
+    stoch_short = calc_stochastic(stoch_df, 5, 3, 3)
+    stoch_mid = calc_stochastic(stoch_df, 10, 6, 6)
+    stoch_long = calc_stochastic(stoch_df, 20, 5, 5)
     triple_gc = (
         stoch_short["k"] > stoch_short["d"]
         and stoch_mid["k"] > stoch_mid["d"]
         and stoch_long["k"] > stoch_long["d"]
+    )
+
+    # 핵심 장투용 주봉·월봉 스토캐스틱 계산 (일봉 리샘플링)
+    df_weekly = hist_daily.resample("W-FRI").agg({
+        "Open": "first", "High": "max", "Low": "min", "Close": "last"
+    }).dropna()
+    df_monthly = hist_daily.resample("ME").agg({
+        "Open": "first", "High": "max", "Low": "min", "Close": "last"
+    }).dropna()
+    stoch_weekly = calc_stochastic(df_weekly, 10, 6, 6) if len(df_weekly) >= 12 else stoch_long
+    stoch_monthly = calc_stochastic(df_monthly, 10, 6, 6) if len(df_monthly) >= 6 else stoch_weekly
+    long_triple_gc = (
+        stoch_long["k"] > stoch_long["d"]
+        and stoch_weekly["k"] > stoch_weekly["d"]
+        and stoch_monthly["k"] > stoch_monthly["d"]
     )
 
     close_d = hist_daily["Close"]
@@ -646,8 +672,7 @@ def get_quote(ticker: str = Query("QLD"), interval: str = Query("15m")):
     mtf_15m_up = False
     mtf_240m_up = False
     try:
-        d15 = get_history_safe(yf_ticker, "5d", "15m")
-        if not d15.empty and len(d15) >= 20:
+        if d15 is not None and not d15.empty and len(d15) >= 20:
             c15 = d15["Close"]
             mtf_15m_up = float(c15.iloc[-1]) >= calc_wma(c15, 20)
         dh1 = get_history_safe(yf_ticker, "60d", "1h")
@@ -751,6 +776,9 @@ def get_quote(ticker: str = Query("QLD"), interval: str = Query("15m")):
     jangung_v = "통과" if (is_wma_up and is_50_150_up and is_above_p) else ("주의" if is_above_p else "거부")
     inbeom_v = "진입 적합" if (jangung_v == "통과" and buy_pressure >= 50 and mtf_both_up and learned_score >= 62) else ("분할 대기" if jangung_v != "거부" else "진입 금지")
 
+    long_jangung_v = "통과" if (is_50_150_up and stoch_weekly["k"] > stoch_weekly["d"]) else ("주의" if is_50_150_up else "거부")
+    long_inbeom_v = "진입 적합" if (long_jangung_v == "통과" and rs_excess >= -2.0) else ("분할 대기" if long_jangung_v != "거부" else "진입 금지")
+
     avg_stoch_k = round((stoch_short["k"] + stoch_mid["k"] + stoch_long["k"]) / 3, 1)
     if jangung_v == "거부":
         jangung_reason = f"매도 수급 우세(RVOL {rvol}x / 매수압력 {buy_pressure}%) 및 중심선({pivot['p']}) 하회로 하락 압력 우세"
@@ -793,7 +821,7 @@ def get_quote(ticker: str = Query("QLD"), interval: str = Query("15m")):
         "dataSource": data_source,
         "verdicts": {
             "swing": {"yeonu": yeonu_v, "jangung": jangung_v, "inbeom": inbeom_v},
-            "long": {"yeonu": yeonu_v, "jangung": jangung_v, "inbeom": inbeom_v},
+            "long": {"yeonu": yeonu_v, "jangung": long_jangung_v, "inbeom": long_inbeom_v},
         },
         "jangungReason": jangung_reason,
         "entryPlan": {
@@ -806,6 +834,7 @@ def get_quote(ticker: str = Query("QLD"), interval: str = Query("15m")):
             "cancelPrice": pivot["s1"],
         },
         "stoch": {"short": stoch_short, "mid": stoch_mid, "long": stoch_long},
+        "stochLongTerm": {"daily": stoch_long, "weekly": stoch_weekly, "monthly": stoch_monthly},
         "wma": wma,
         "pivot": pivot,
         "atr": atr,
@@ -1021,5 +1050,5 @@ if __name__ == "__main__":
             webbrowser.open(f"http://127.0.0.1:{port}/")
         threading.Thread(target=open_browser, daemon=True).start()
 
-    print(f"🚀 우리집 트레이딩룸 v5.7 서버 시작: http://{host}:{port}/")
+    print(f"🚀 우리집 트레이딩룸 v5.8 서버 시작: http://{host}:{port}/")
     uvicorn.run(app, host=host, port=port)
