@@ -19,7 +19,7 @@ from fastapi.responses import FileResponse
 BASE_DIR = Path(__file__).resolve().parent
 MACRO_HISTORY_PATH = BASE_DIR / "macro_history.jsonl"
 
-app = FastAPI(title="우리집 월가 · HOME WALL ST. v5.8 API")
+app = FastAPI(title="우리집 월가 · HOME WALL ST. v5.8")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -115,7 +115,6 @@ KR_NAME_TO_CODE: Dict[str, str] = {
     "비스트라": "VST",
     "콘스텔레이션에너지": "CEG",
     "이튼": "ETN",
-    "쿼ン타서비스": "PWR",
     "퀀타서비스": "PWR",
     "테라다인": "TER",
     "ASML": "ASML",
@@ -178,25 +177,6 @@ KN_NAMES: Dict[str, str] = {
     "MU": "마이크론",
     "SMCI": "슈퍼마이크로",
     "ANET": "아리스타 네트웍스",
-}
-
-KN_NAMES: Dict[str, str] = {
-    "005930": "삼성전자",
-    "000660": "SK하이닉스",
-    "006120": "SK디스커버리",
-    "138040": "메리츠금융지주",
-    "NVDA": "엔비디아",
-    "AVGO": "브로드컴",
-    "MSFT": "마이크로소프트",
-    "PLTR": "팔란티어",
-    "AAPL": "애플",
-    "TSLA": "테슬라",
-    "AMZN": "아마존",
-    "GOOGL": "알파벳",
-    "META": "메타",
-    "AMD": "AMD",
-    "NFLX": "넷플릭스",
-    "COST": "코스트코",
 }
 
 BRAIN_STATE: Dict[str, Any] = {
@@ -487,13 +467,20 @@ def _fetch_cnn_fear_and_greed() -> Dict[str, Any]:
         return {}
 
 
-def _fetch_fred_series(series_id: str) -> Optional[Dict[str, Any]]:
+def _fetch_fred_series(series_id: str, lookback_steps: int = 22) -> Optional[Dict[str, Any]]:
+    """FRED에서 최신값, 직전값, 약 1개월(lookback_steps) 전 값을 함께 조회합니다."""
     api_key = os.getenv("FRED_API_KEY", "").strip()
     if api_key:
         try:
             resp = requests.get(
                 "https://api.stlouisfed.org/fred/series/observations",
-                params={"series_id": series_id, "api_key": api_key, "file_type": "json", "sort_order": "desc", "limit": 10},
+                params={
+                    "series_id": series_id,
+                    "api_key": api_key,
+                    "file_type": "json",
+                    "sort_order": "desc",
+                    "limit": max(30, lookback_steps + 5),
+                },
                 timeout=4,
             )
             if resp.status_code == 200:
@@ -502,7 +489,17 @@ def _fetch_fred_series(series_id: str) -> Optional[Dict[str, Any]]:
                 if valid:
                     curr = float(valid[0]["value"])
                     prev = float(valid[1]["value"]) if len(valid) >= 2 else curr
-                    return {"val": curr, "prev": prev, "chg": round(curr - prev, 3), "date": str(valid[0].get("date", "")), "source": "FRED"}
+                    month_idx = min(len(valid) - 1, lookback_steps)
+                    month_ago = float(valid[month_idx]["value"])
+                    return {
+                        "val": curr,
+                        "prev": prev,
+                        "month_ago": month_ago,
+                        "chg": round(curr - prev, 3),
+                        "chg_1m": round(curr - month_ago, 3),
+                        "date": str(valid[0].get("date", "")),
+                        "source": "FRED",
+                    }
         except Exception:
             pass
     try:
@@ -521,7 +518,17 @@ def _fetch_fred_series(series_id: str) -> Optional[Dict[str, Any]]:
             if rows:
                 curr_date, curr = rows[-1]
                 prev = rows[-2][1] if len(rows) >= 2 else curr
-                return {"val": curr, "prev": prev, "chg": round(curr - prev, 3), "date": curr_date, "source": "FRED"}
+                month_idx = max(0, len(rows) - 1 - lookback_steps)
+                month_ago = rows[month_idx][1]
+                return {
+                    "val": curr,
+                    "prev": prev,
+                    "month_ago": month_ago,
+                    "chg": round(curr - prev, 3),
+                    "chg_1m": round(curr - month_ago, 3),
+                    "date": curr_date,
+                    "source": "FRED",
+                }
     except Exception:
         pass
     return None
@@ -746,7 +753,7 @@ def _analyze_ticker(raw_ticker: str) -> Dict[str, Any]:
         "riskNote": {
             "cot": "기관 및 외국인 수급 흐름 실시간 모니터링 중",
             "rule": f"1차 지지선 S1({round(s1, dec)}) 이탈 시 매수 대기 취소 및 기계적 손절",
-            "autoGuide": "1차 익절(40%) 달성 후 잔여 물량 트레일링 스탑 추적",
+            "autoGuide": "1차 익절(40%) 후 잔여 물량 트레일링 스탑 추적",
         },
         "discovery": {
             "trend": trend_sc,
@@ -867,36 +874,83 @@ def _build_macro_payload() -> Dict[str, Any]:
         fg_diff = round(50 - vix_val, 1)
         fg_sub = "VIX 보조 추정"
 
-    fred_res = _fetch_fred_series("WRESBAL")
-    fred_rrp = _fetch_fred_series("RRPONTSYD")
-    fred_tga = _fetch_fred_series("WTREGEN")
-    fred_hy = _fetch_fred_series("BAMLH0A0HYM2")
+    fred_res = _fetch_fred_series("WRESBAL", lookback_steps=4)
+    fred_rrp = _fetch_fred_series("RRPONTSYD", lookback_steps=22)
+    fred_tga = _fetch_fred_series("WTREGEN", lookback_steps=4)
+    fred_hy = _fetch_fred_series("BAMLH0A0HYM2", lookback_steps=22)
 
     res_t = round(fred_res["val"] / 1_000_000.0, 2) if fred_res else None
     rrp_b = round(fred_rrp["val"], 1) if fred_rrp else None
     tga_b = round(fred_tga["val"] / 1_000.0, 1) if fred_tga else None
     hy_oas = round(fred_hy["val"], 2) if fred_hy else None
+    hy_1d_bp = int(round((fred_hy["chg"]) * 100)) if fred_hy else 0
+    hy_1m_bp = int(round((fred_hy["chg_1m"]) * 100)) if fred_hy else 0
 
     hist_stats = _record_and_rank_macro_history({"hy_oas": hy_oas, "wresbal_t": res_t, "rrp_b": rrp_b, "tga_b": tga_b, "us10y": y10_v["val"]})
 
-    liq_state = "도움 쪽" if (res_t is not None and res_t >= 3.15) else ("부담 쪽" if (res_t is not None and res_t < 2.85) else "보통")
-    res_pct_txt = f" · 과거 대비 상위 {100 - hist_stats['res_percentile']}%" if "res_percentile" in hist_stats else ""
-    liq_desc = (
-        f"지급준비금 {res_t:.2f}조$ · 역레포 {rrp_b:.0f}B · TGA {tga_b:.0f}B{res_pct_txt}"
-        if (res_t is not None and rrp_b is not None and tga_b is not None)
-        else (f"지급준비금 {res_t:.2f}조 달러{res_pct_txt}" if res_t is not None else "연준 3대 유동성 지표 집계 중")
-    )
-    rate_state = "도움 쪽" if y10_v["val"] < 4.25 else "부담 쪽" if y10_v["val"] > 4.45 else "보통"
+    # 1) 유동성 판정 (도움 / 보통 / 부담) 및 쉬운 풀이
+    if res_t is not None and rrp_b is not None and tga_b is not None:
+        net_liq_t = round(res_t - (rrp_b / 1000.0) - (tga_b / 1000.0), 2)
+        res_chg_b = round((fred_res["chg"]) / 1000.0, 1)
+        if res_t < 2.85:
+            liq_state = "부담"
+            liq_detail = f"지급준비금({res_t:.2f}조$)이 경계 구간 아래로 내려가 단기 자금시장 긴축 압력이 커졌습니다."
+        elif res_t >= 3.20 and res_chg_b >= 0:
+            liq_state = "도움"
+            liq_detail = f"순유동성({net_liq_t:.2f}조$)과 지급준비금이 넉넉하게 유지되어 위험자산에 우호적입니다."
+        else:
+            liq_state = "보통"
+            liq_detail = f"순유동성({net_liq_t:.2f}조$)이 보합이고 지급준비금({res_t:.2f}조$)이 경계 수준 위에 있어 급한 긴축 신호는 아닙니다."
+        liq_desc = f"순유동성 {net_liq_t:.2f}조$ · 지준 {res_t:.2f}조$ · TGA {tga_b:.0f}B"
+    else:
+        liq_state = "보통"
+        liq_desc = "연준 3대 유동성 지표 집계 중"
+        liq_detail = "지급준비금·역레포·TGA 잔고를 합산해 시중 달러 유동성 여력을 판정합니다."
 
+    # 2) 금리 판정 (도움 / 보통 / 부담)
+    if y10_v["val"] < 4.20:
+        rate_state = "도움"
+        rate_detail = f"미 10년물 금리({y10_v['val']:.2f}%)가 안정 구간에 머물러 성장주 할인율 부담이 낮습니다."
+    elif y10_v["val"] > 4.45:
+        rate_state = "부담"
+        rate_detail = f"미 10년물 금리({y10_v['val']:.2f}%)가 높은 수준을 유지해 기술주 밸류에이션에 부담을 줍니다."
+    else:
+        rate_state = "보통"
+        rate_detail = f"미 10년물 금리({y10_v['val']:.2f}%)가 중립 박스권에서 움직이며 방향성을 탐색 중입니다."
+
+    # 3) 신용 스프레드 판정 (절대수준 + 1개월 전 대비 bp 확대 여부 동시 반영)
     hy_chg = quotes.get("hyg", {"chg": 0.0})["chg"]
-    credit_state = (
-        ("도움 쪽" if hy_oas <= 3.60 else ("부담 쪽" if hy_oas >= 4.50 else "보통"))
-        if hy_oas is not None
-        else ("도움 쪽" if hy_chg >= 0 else "부담 쪽")
-    )
-    hy_pct_txt = f" (누적 백분위 {hist_stats['hy_percentile']}%)" if "hy_percentile" in hist_stats else ""
-    credit_desc = f"HY OAS {hy_oas:.2f}%{hy_pct_txt}" if hy_oas is not None else f"HYG 회사채 {hy_chg:+.2f}%"
-    oil_state = "도움 쪽" if wti_v["val"] < 73.0 else "부담 쪽" if wti_v["val"] > 82.0 else "보통"
+    if hy_oas is not None:
+        if hy_oas >= 4.40 or hy_1m_bp >= 35:
+            credit_state = "부담"
+            if hy_1d_bp < 0 and hy_1m_bp > 0:
+                credit_detail = f"전일보다는 {abs(hy_1d_bp)}bp 소폭 줄었지만 한 달 전보다 {hy_1m_bp}bp 넓어 신용 부담이 남아 있습니다."
+            elif hy_1m_bp > 0:
+                credit_detail = f"하이일드 가산금리가 한 달 전보다 {hy_1m_bp}bp 확대되어 회사채 신용 부담이 커졌습니다."
+            else:
+                credit_detail = f"하이일드 스프레드({hy_oas:.2f}%)가 경계 구간에 위치해 보수적 접근이 필요합니다."
+        elif hy_oas <= 3.40 and hy_1m_bp <= 10:
+            credit_state = "도움"
+            credit_detail = f"하이일드 스프레드({hy_oas:.2f}%)가 한 달 전보다 안정({hy_1m_bp:+d}bp)되어 기업 자금 조달이 원활합니다."
+        else:
+            credit_state = "보통"
+            credit_detail = f"하이일드 스프레드({hy_oas:.2f}%, 1개월 {hy_1m_bp:+d}bp)가 평년 수준의 중립 흐름을 보이고 있습니다."
+        credit_desc = f"HY OAS {hy_oas:.2f}% (1개월 {hy_1m_bp:+d}bp)"
+    else:
+        credit_state = "도움" if hy_chg >= 0 else "부담"
+        credit_desc = f"HYG 회사채 {hy_chg:+.2f}%"
+        credit_detail = "하이일드 회사채 가산금리로 기업 신용 경색 위험을 진단합니다."
+
+    # 4) 유가 판정 (도움 / 보통 / 부담)
+    if wti_v["val"] < 73.0:
+        oil_state = "도움"
+        oil_detail = f"WTI 유가(${wti_v['val']:.1f})가 안정권에 머물러 인플레이션 자극 우려가 낮습니다."
+    elif wti_v["val"] > 82.0:
+        oil_state = "부담"
+        oil_detail = f"WTI 유가(${wti_v['val']:.1f})가 고물가 경계선을 넘어 금리 인하 기대를 제약하고 있습니다."
+    else:
+        oil_state = "보통"
+        oil_detail = f"WTI 유가(${wti_v['val']:.1f})가 중립 박스권에서 수급 균형을 맞추고 있습니다."
 
     raw_headline = ""
     try:
@@ -927,10 +981,10 @@ def _build_macro_payload() -> Dict[str, Any]:
             {"label": "국제 금 (Gold)", "value": f"${gold_v['val']:,.1f}", "chg": gold_v["chg"]},
         ],
         "mood": [
-            {"name": "유동성", "status": liq_state, "source": "연준 H.4.1", "desc": liq_desc},
-            {"name": "금리", "status": rate_state, "source": "미 국채 10Y", "desc": f"미 10년물 {y10_v['val']:.2f}%"},
-            {"name": "신용 스프레드", "status": credit_state, "source": "ICE BofA HY", "desc": credit_desc},
-            {"name": "유가", "status": oil_state, "source": "NYMEX WTI", "desc": f"WTI ${wti_v['val']:.1f}"},
+            {"name": "유동성", "status": liq_state, "source": "연준 H.4.1", "desc": liq_desc, "detail": liq_detail},
+            {"name": "금리", "status": rate_state, "source": "미 국채 10Y", "desc": f"미 10년물 {y10_v['val']:.2f}%", "detail": rate_detail},
+            {"name": "신용 스프레드", "status": credit_state, "source": "ICE BofA HY", "desc": credit_desc, "detail": credit_detail},
+            {"name": "유가", "status": oil_state, "source": "NYMEX WTI", "desc": f"WTI ${wti_v['val']:.1f}", "detail": oil_detail},
         ],
         "nextEvent": _build_upcoming_events(today_cal),
         "newsOneLine": headline,

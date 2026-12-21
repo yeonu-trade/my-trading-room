@@ -816,10 +816,10 @@
         { id: "btc", label: "비트코인 (BTC)", value: "$96,420", chg: 1.45 }
       ],
       mood: [
-        { name: "유동성", status: "도움 쪽", source: "연준 H.4.1", desc: "지급준비금 3.21조$ · 역레포 140B · TGA 780B" },
-        { name: "금리", status: "보통", source: "미 국채 10Y", desc: "미 10년물 4.28%" },
-        { name: "신용 스프레드", status: "도움 쪽", source: "ICE BofA HY", desc: "HY OAS 3.12%" },
-        { name: "유가", status: "도움 쪽", source: "NYMEX WTI", desc: "WTI $69.8" }
+        { name: "유동성", status: "보통", source: "연준 H.4.1", desc: "순유동성 2.29조$ · 지준 3.21조$ · TGA 780B", detail: "순유동성이 보합이고 지급준비금이 경계 수준 위에 있어 급한 긴축 신호는 아닙니다." },
+        { name: "금리", status: "보통", source: "미 국채 10Y", desc: "미 10년물 4.28%", detail: "미 10년물 금리가 중립 박스권에서 움직이며 방향성을 탐색 중입니다." },
+        { name: "신용 스프레드", status: "도움", source: "ICE BofA HY", desc: "HY OAS 3.12% (1개월 -8bp)", detail: "하이일드 스프레드가 한 달 전보다 안정되어 기업 자금 조달이 원활합니다." },
+        { name: "유가", status: "도움", source: "NYMEX WTI", desc: "WTI $69.8", detail: "WTI 유가가 안정권에 머물러 인플레이션 자극 우려가 낮습니다." }
       ],
       nextEvent: buildUpcomingEventsLocal(),
       newsOneLine: "미 연준 위원들의 완만한 금리 경로 시사 속에 반도체·AI 대형주가 지수 하단을 지지했습니다.",
@@ -1531,9 +1531,16 @@
     // =========================================================================
     // 7-2. 오늘의 시장 (달력 메모 스타일 매크로 · 7종목 고정 순서)
     // =========================================================================
+    function normalizeMoodStatus(status) {
+      if (status === "도움 쪽" || status === "도움") return "도움";
+      if (status === "부담 쪽" || status === "부담") return "부담";
+      return "보통";
+    }
+
     function moodPillCls(status) {
-      if (status === "도움 쪽") return "bg-emerald-50 text-emerald-800 border-emerald-300";
-      if (status === "부담 쪽") return "bg-rose-50 text-rose-800 border-rose-300";
+      const clean = normalizeMoodStatus(status);
+      if (clean === "도움") return "bg-emerald-50 text-emerald-800 border-emerald-300";
+      if (clean === "부담") return "bg-rose-50 text-rose-800 border-rose-300";
       return "bg-amber-50 text-amber-900 border-amber-300";
     }
 
@@ -1578,9 +1585,9 @@
 
       const orderedAssets = sortAssetsFixedOrder(m.assetStrength);
       const moodSourceFallback = {
-        "유동성": { source: "연준 H.4.1", detail: "지급준비금(WRESBAL)·역레포·TGA 잔고를 합산해 시중 달러 유동성 여력을 판정합니다." },
+        "유동성": { source: "연준 H.4.1", detail: "순유동성이 보합이고 지급준비금이 경계 수준 위에 있어 급한 긴축 신호는 아닙니다." },
         "금리": { source: "미 국채 10Y", detail: "미국 10년물 국채금리 수준과 방향성으로 성장주 할인율 압력을 진단합니다." },
-        "신용 스프레드": { source: "ICE BofA HY", detail: "하이일드(투기등급) 회사채 가산금리(OAS)로 기업 신용 리스크를 측정합니다." },
+        "신용 스프레드": { source: "ICE BofA HY", detail: "하이일드 회사채 가산금리(OAS)의 절대 수준과 최근 1개월 확대·축소 폭을 함께 반영합니다." },
         "유가": { source: "NYMEX WTI", detail: "서부텍사스산원유(WTI) 가격으로 기대인플레이션 자극 여부를 확인합니다." }
       };
 
@@ -1624,6 +1631,8 @@
               ${m.mood.map((md) => {
                 const fb = moodSourceFallback[md.name] || { source: "거시 지표", detail: "" };
                 const srcLabel = md.source || fb.source;
+                const detailTxt = md.detail || fb.detail;
+                const cleanStatus = normalizeMoodStatus(md.status);
                 return `
                   <div class="p-3.5 rounded-xl bg-stone-50 border border-stone-200 space-y-1.5">
                     <div class="flex items-center justify-between gap-2">
@@ -1631,15 +1640,14 @@
                         <span class="text-[13px] font-black text-slate-900">${md.name}</span>
                         <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-200/80 text-slate-700">${srcLabel}</span>
                       </div>
-                      <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold border whitespace-nowrap ${moodPillCls(md.status)}">${md.status}</span>
+                      <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold border whitespace-nowrap ${moodPillCls(cleanStatus)}">${cleanStatus}</span>
                     </div>
-                    <div class="text-[13px] font-extrabold text-slate-800">${md.desc}</div>
-                    ${fb.detail ? `<p class="text-xs text-slate-500 leading-snug break-keep">${fb.detail}</p>` : ""}
+                    <div class="text-[13px] font-extrabold text-[#1B3664]">${md.desc}</div>
+                    ${detailTxt ? `<p class="text-xs text-slate-600 leading-relaxed break-keep">${detailTxt}</p>` : ""}
                   </div>`;
               }).join("")}
             </div>
           </div>
-
           <div class="p-5 rounded-2xl bg-white border border-stone-200 flex flex-col justify-between gap-4">
             <div class="space-y-2">
               <div class="text-[13px] font-black text-[#1B3664] tracking-wider uppercase">🗓️ 다음 주요 일정</div>
