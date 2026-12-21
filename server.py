@@ -751,6 +751,31 @@ def get_quote(ticker: str = Query("QLD"), interval: str = Query("15m")):
     jangung_v = "통과" if (is_wma_up and is_50_150_up and is_above_p) else ("주의" if is_above_p else "거부")
     inbeom_v = "진입 적합" if (jangung_v == "통과" and buy_pressure >= 50 and mtf_both_up and learned_score >= 62) else ("분할 대기" if jangung_v != "거부" else "진입 금지")
 
+    avg_stoch_k = round((stoch_short["k"] + stoch_mid["k"] + stoch_long["k"]) / 3, 1)
+    if jangung_v == "거부":
+        jangung_reason = f"매도 수급 우세(RVOL {rvol}x / 매수압력 {buy_pressure}%) 및 중심선({pivot['p']}) 하회로 하락 압력 우세"
+    elif jangung_v == "주의":
+        parts = []
+        if chg_pct >= 2.5:
+            parts.append(f"단기 급등({chg_pct:+.2f}%)")
+        if curr_price >= pivot["r2"]:
+            parts.append(f"피벗 R2({pivot['r2']}) 돌파")
+        if avg_stoch_k >= 75:
+            parts.append(f"스토캐스틱 과매수({avg_stoch_k})")
+        if not (is_wma_up and is_50_150_up):
+            parts.append("이평선 정배열 수렴 중")
+        detail = " · ".join(parts) if parts else f"중심선({pivot['p']}) 부근 소화 과정"
+        jangung_reason = f"{detail}으로 추격 매수 자제 및 눌림목 대기 필요"
+    else:
+        jangung_reason = f"10·20·50·150WMA 정배열 및 중심선({pivot['p']}) 안착 · 매수압력 {buy_pressure}% 우세"
+
+    e1_low = round(max(wma["wma20"], pivot["p"]), 2)
+    e1_high = round(max(e1_low, min(curr_price, max(pivot["r1"], e1_low * 1.006))), 2)
+    e2_low = round(min(wma["wma10"], pivot["p"]), 2)
+    e2_high = round(max(wma["wma10"], pivot["p"]), 2)
+    stop_trig = round(e1_low * 1.004, 2)
+    stop_cap = round(stop_trig * 1.003, 2)
+
     news_summary = [f"[{n['source']}] {n['title']}" for n in news_items] if news_items else [
         f"[{data_source}] 실시간 시세 및 기술적 지표 동기화 완료",
         f"{bench_name} 대비 20일 상대강도(RS): {rs_excess:+.2f}% · AI 학습점수 {round(learned_score, 1)}점 (Gen {brain.get('generation', 1)})",
@@ -769,6 +794,16 @@ def get_quote(ticker: str = Query("QLD"), interval: str = Query("15m")):
         "verdicts": {
             "swing": {"yeonu": yeonu_v, "jangung": jangung_v, "inbeom": inbeom_v},
             "long": {"yeonu": yeonu_v, "jangung": jangung_v, "inbeom": inbeom_v},
+        },
+        "jangungReason": jangung_reason,
+        "entryPlan": {
+            "entry1Low": e1_low,
+            "entry1High": e1_high,
+            "entry2Low": e2_low,
+            "entry2High": e2_high,
+            "stopLimitTrigger": stop_trig,
+            "stopLimitCap": stop_cap,
+            "cancelPrice": pivot["s1"],
         },
         "stoch": {"short": stoch_short, "mid": stoch_mid, "long": stoch_long},
         "wma": wma,
