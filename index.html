@@ -818,7 +818,7 @@
       mood: [
         { name: "유동성", status: "보통", source: "연준 H.4.1", desc: "순유동성 2.29조$ · 지준 3.21조$ · TGA 780B", detail: "순유동성이 보합이고 지급준비금이 경계 수준 위에 있어 급한 긴축 신호는 아닙니다." },
         { name: "금리", status: "보통", source: "미 국채 10Y", desc: "미 10년물 4.28%", detail: "미 10년물 금리가 중립 박스권에서 움직이며 방향성을 탐색 중입니다." },
-        { name: "신용 스프레드", status: "도움", source: "ICE BofA HY", desc: "HY OAS 3.12% (1개월 -8bp)", detail: "하이일드 스프레드가 한 달 전보다 안정되어 기업 자금 조달이 원활합니다." },
+        { name: "신용 스프레드", status: "부담", source: "ICE BofA HY", desc: "HY OAS 3.71% (1개월 +37bp)", detail: "전일보다는 18bp 소폭 줄었지만 한 달 전보다 37bp 넓어 신용 부담이 남아 있습니다." },
         { name: "유가", status: "도움", source: "NYMEX WTI", desc: "WTI $69.8", detail: "WTI 유가가 안정권에 머물러 인플레이션 자극 우려가 낮습니다." }
       ],
       nextEvent: buildUpcomingEventsLocal(),
@@ -1587,7 +1587,7 @@
       const moodSourceFallback = {
         "유동성": { source: "연준 H.4.1", detail: "순유동성이 보합이고 지급준비금이 경계 수준 위에 있어 급한 긴축 신호는 아닙니다." },
         "금리": { source: "미 국채 10Y", detail: "미 10년물 금리가 중립 박스권에서 움직이며 방향성을 탐색 중입니다." },
-        "신용 스프레드": { source: "ICE BofA HY", detail: "하이일드 스프레드가 한 달 전과 유사한 보합 수준에서 안정적으로 움직이고 있습니다." },
+        "신용 스프레드": { source: "ICE BofA HY", detail: "전일보다는 18bp 소폭 줄었지만 한 달 전보다 37bp 넓어 신용 부담이 남아 있습니다." },
         "유가": { source: "NYMEX WTI", detail: "WTI 유가가 안정권에 머물러 인플레이션 자극 우려가 낮습니다." }
       };
 

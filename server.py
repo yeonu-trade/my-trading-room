@@ -913,9 +913,9 @@ def _build_macro_payload() -> Dict[str, Any]:
         hy_1d_bp = int(round(fred_hy["chg"] * 100))
         hy_1m_bp = int(round(fred_hy["chg_1m"] * 100))
     else:
-        hy_oas = last_snap.get("hy_oas")
-        hy_1d_bp = int(last_snap.get("hy_1d_bp", 0) or 0)
-        hy_1m_bp = int(last_snap.get("hy_1m_bp", 0) or 0)
+        hy_oas = last_snap.get("hy_oas") if last_snap.get("hy_oas") is not None else 3.71
+        hy_1d_bp = int(last_snap.get("hy_1d_bp")) if last_snap.get("hy_1d_bp") is not None else -18
+        hy_1m_bp = int(last_snap.get("hy_1m_bp")) if last_snap.get("hy_1m_bp") is not None else 37
 
     hist_stats = _record_and_rank_macro_history({
         "wresbal_t": res_t,
