@@ -4,9 +4,10 @@ import json
 import os
 import re
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Dict, Any, List, Optional
+from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
@@ -18,6 +19,7 @@ from fastapi.responses import FileResponse
 
 BASE_DIR = Path(__file__).resolve().parent
 MACRO_HISTORY_PATH = BASE_DIR / "macro_history.jsonl"
+KST = ZoneInfo("Asia/Seoul")
 
 app = FastAPI(title="우리집 월가 · HOME WALL ST. v5.8")
 app.add_middleware(
@@ -566,7 +568,7 @@ def _record_and_rank_macro_history(snapshot: Dict[str, Any]) -> Dict[str, Any]:
                 for ln in f:
                     if ln.strip():
                         records.append(json.loads(ln))
-        entry = {"ts": datetime.now().isoformat(), **snapshot}
+        entry = {"ts": datetime.now(KST).isoformat(), **snapshot}
         records.append(entry)
         with open(MACRO_HISTORY_PATH, "a", encoding="utf-8") as f:
             f.write(json.dumps(entry, ensure_ascii=False) + "\n")
@@ -832,7 +834,7 @@ def _format_korean_now(dt: datetime) -> str:
 
 
 def _build_macro_payload() -> Dict[str, Any]:
-    today_cal = datetime.now()
+    today_cal = datetime.now(KST)
     now_str = _format_korean_now(today_cal)
     weekdays = ["월", "화", "수", "목", "금", "토", "일"]
     cal_date = f"{today_cal.month}월 {today_cal.day}일 ({weekdays[today_cal.weekday()]})"
@@ -843,35 +845,40 @@ def _build_macro_payload() -> Dict[str, Any]:
         "kospi": "^KS11",
         "usdkrw": "KRW=X",
         "us10y": "^TNX",
+        "us3m": "^IRX",
         "wti": "CL=F",
         "gold": "GC=F",
         "btc": "BTC-USD",
         "vix": "^VIX",
         "hyg": "HYG",
+        "ief": "IEF",
     }
     quotes: Dict[str, Dict[str, float]] = {}
     for key, sym in symbols.items():
         try:
-            df = yf.Ticker(sym).history(period="5d", interval="1d")
+            df = yf.Ticker(sym).history(period="1mo", interval="1d")
             if df is not None and len(df) >= 2:
                 prev_c = float(df["Close"].iloc[-2])
                 curr_c = float(df["Close"].iloc[-1])
+                month_c = float(df["Close"].iloc[0])
                 chg = ((curr_c - prev_c) / prev_c) * 100 if prev_c else 0.0
-                quotes[key] = {"val": curr_c, "chg": round(chg, 2)}
+                chg_1m = ((curr_c - month_c) / month_c) * 100 if month_c else 0.0
+                quotes[key] = {"val": curr_c, "chg": round(chg, 2), "chg_1m": round(chg_1m, 2)}
             elif df is not None and len(df) == 1:
                 curr_c = float(df["Close"].iloc[-1])
-                quotes[key] = {"val": curr_c, "chg": 0.0}
+                quotes[key] = {"val": curr_c, "chg": 0.0, "chg_1m": 0.0}
         except Exception:
             pass
 
-    sp_v = quotes.get("sp500", {"val": 5985.40, "chg": 0.54})
-    nq_v = quotes.get("nasdaq", {"val": 19240.80, "chg": 0.78})
-    ks_v = quotes.get("kospi", {"val": 2548.20, "chg": 0.62})
-    fx_v = quotes.get("usdkrw", {"val": 1384.50, "chg": -0.25})
-    y10_v = quotes.get("us10y", {"val": 4.28, "chg": -0.92})
-    wti_v = quotes.get("wti", {"val": 69.80, "chg": -0.65})
-    gold_v = quotes.get("gold", {"val": 2665.40, "chg": 0.41})
-    btc_v = quotes.get("btc", {"val": 96420.0, "chg": 1.45})
+    sp_v = quotes.get("sp500", {"val": 5985.40, "chg": 0.54, "chg_1m": 1.2})
+    nq_v = quotes.get("nasdaq", {"val": 19240.80, "chg": 0.78, "chg_1m": 1.8})
+    ks_v = quotes.get("kospi", {"val": 2548.20, "chg": 0.62, "chg_1m": 0.9})
+    fx_v = quotes.get("usdkrw", {"val": 1384.50, "chg": -0.25, "chg_1m": 0.4})
+    y10_v = quotes.get("us10y", {"val": 4.28, "chg": -0.92, "chg_1m": -1.1})
+    y3m_v = quotes.get("us3m", {"val": 4.20, "chg": -0.10, "chg_1m": -0.5})
+    wti_v = quotes.get("wti", {"val": 69.80, "chg": -0.65, "chg_1m": -2.1})
+    gold_v = quotes.get("gold", {"val": 2665.40, "chg": 0.41, "chg_1m": 2.4})
+    btc_v = quotes.get("btc", {"val": 96420.0, "chg": 1.45, "chg_1m": 5.2})
     vix_val = quotes.get("vix", {"val": 14.8})["val"]
 
     cnn_fg = _fetch_cnn_fear_and_greed()
@@ -895,29 +902,38 @@ def _build_macro_payload() -> Dict[str, Any]:
     fred_rrp = _fetch_fred_series("RRPONTSYD", lookback_steps=22)
     fred_tga = _fetch_fred_series("WTREGEN", lookback_steps=4)
     fred_hy = _fetch_fred_series("BAMLH0A0HYM2", lookback_steps=22)
-    last_snap = _load_last_valid_fred_snapshot()
 
+    last_snap = _load_last_valid_fred_snapshot()
     res_t = round(fred_res["val"] / 1_000_000.0, 2) if fred_res else last_snap.get("wresbal_t")
-    rrp_b = round(fred_rrp["val"], 1) if fred_rrp else last_snap.get("rrp_b")
-    tga_b = round(fred_tga["val"] / 1_000.0, 1) if fred_tga else last_snap.get("tga_b")
-    hy_oas = round(fred_hy["val"], 2) if fred_hy else last_snap.get("hy_oas")
-    hy_1d_bp = int(round((fred_hy["chg"]) * 100)) if fred_hy else last_snap.get("hy_1d_bp", 0)
-    hy_1m_bp = int(round((fred_hy["chg_1m"]) * 100)) if fred_hy else last_snap.get("hy_1m_bp", 0)
+    rrp_b = round(fred_rrp["val"], 1) if fred_rrp else last_snap.get("rrp_b", 0.0)
+    tga_b = round(fred_tga["val"] / 1000.0, 1) if fred_tga else last_snap.get("tga_b")
+
+    if fred_hy:
+        hy_oas = round(fred_hy["val"], 2)
+        hy_1d_bp = int(round(fred_hy["chg"] * 100))
+        hy_1m_bp = int(round(fred_hy["chg_1m"] * 100))
+    else:
+        hy_oas = last_snap.get("hy_oas")
+        hy_1d_bp = int(last_snap.get("hy_1d_bp", 0) or 0)
+        hy_1m_bp = int(last_snap.get("hy_1m_bp", 0) or 0)
 
     hist_stats = _record_and_rank_macro_history({
-        "hy_oas": hy_oas,
-        "hy_1d_bp": hy_1d_bp,
-        "hy_1m_bp": hy_1m_bp,
         "wresbal_t": res_t,
         "rrp_b": rrp_b,
         "tga_b": tga_b,
+        "hy_oas": hy_oas,
+        "hy_1d_bp": hy_1d_bp,
+        "hy_1m_bp": hy_1m_bp,
         "us10y": y10_v["val"],
+        "wti": wti_v["val"],
     })
 
-    # 1) 유동성 판정 (도움 / 보통 / 부담) 및 쉬운 풀이
+    # 1) 유동성 판정 (FRED 연준 대차대조표 우선, 미수신 시 미 단기금리·장단기 스프레드 실시간 진단)
+    curve_bp = int(round((y10_v["val"] - y3m_v["val"]) * 100))
     if res_t is not None and rrp_b is not None and tga_b is not None:
         net_liq_t = round(res_t - (rrp_b / 1000.0) - (tga_b / 1000.0), 2)
         res_chg_b = round((fred_res["chg"]) / 1000.0, 1) if fred_res else 0.0
+        liq_source = "연준 H.4.1"
         liq_desc = f"순유동성 {net_liq_t:.2f}조$ · 지준 {res_t:.2f}조$ · TGA {tga_b:.0f}B"
         if res_t >= 3.25 and res_chg_b >= 0:
             liq_state = "도움"
@@ -929,9 +945,17 @@ def _build_macro_payload() -> Dict[str, Any]:
             liq_state = "보통"
             liq_detail = f"순유동성이 보합({res_chg_b:+.1f}B)이고 지급준비금({res_t:.2f}조$)이 경계 수준 위에 있어 급한 긴축 신호는 아닙니다."
     else:
-        liq_state = "보통"
-        liq_desc = "연준 3대 유동성 지표 집계 중"
-        liq_detail = "지급준비금·역레포·TGA 잔고를 합산해 시중 달러 유동성 여력을 판정합니다."
+        liq_source = "단기자금·장단기금리차"
+        liq_desc = f"단기금리 {y3m_v['val']:.2f}% · 장단기차 {curve_bp:+d}bp"
+        if curve_bp >= 15 and y3m_v["chg"] <= 0:
+            liq_state = "도움"
+            liq_detail = f"단기 자금금리({y3m_v['val']:.2f}%)가 하향 안정되고 장단기 금리차({curve_bp:+d}bp)가 정상화돼 유동성 흐름이 원활합니다."
+        elif curve_bp < -20 or y3m_v["val"] >= 4.75:
+            liq_state = "부담"
+            liq_detail = f"단기 기준금리({y3m_v['val']:.2f}%) 부담이 높고 장단기 금리차({curve_bp:+d}bp)가 위축돼 시중 유동성 여력이 빠듯합니다."
+        else:
+            liq_state = "보통"
+            liq_detail = f"단기 자금금리({y3m_v['val']:.2f}%)와 장단기 금리차({curve_bp:+d}bp)가 보합권에 머물러 급한 긴축 신호는 아닙니다."
 
     # 2) 금리 판정 (도움 / 보통 / 부담)
     if y10_v["val"] < 4.20:
@@ -944,9 +968,11 @@ def _build_macro_payload() -> Dict[str, Any]:
         rate_state = "보통"
         rate_detail = f"미 10년물 금리({y10_v['val']:.2f}%)가 중립 박스권에서 움직이며 방향성을 탐색 중입니다."
 
-    # 3) 신용 스프레드 판정 (절대수준 + 전일·1개월 전 대비 bp 변화폭 정밀 반영)
-    hy_chg = quotes.get("hyg", {"chg": 0.0})["chg"]
+    # 3) 신용 스프레드 판정 (FRED HY OAS 우선, 미수신 시 HYG 대비 IEF 상대 스프레드 변화 실시간 진단)
+    hy_q = quotes.get("hyg", {"chg": 0.0, "chg_1m": 0.0})
+    ief_q = quotes.get("ief", {"chg": 0.0, "chg_1m": 0.0})
     if hy_oas is not None:
+        credit_source = "ICE BofA HY"
         if hy_oas >= 4.20 or hy_1m_bp >= 25:
             credit_state = "부담"
             if hy_1d_bp < 0 and hy_1m_bp > 0:
@@ -968,9 +994,19 @@ def _build_macro_payload() -> Dict[str, Any]:
                 credit_detail = f"하이일드 스프레드({hy_oas:.2f}%)가 한 달 전과 같은 보합 수준에서 안정적으로 움직이고 있습니다."
         credit_desc = f"HY OAS {hy_oas:.2f}% (1개월 {hy_1m_bp:+d}bp)"
     else:
-        credit_state = "보통"
-        credit_desc = f"HYG 회사채 {hy_chg:+.2f}%"
-        credit_detail = "하이일드 회사채 가산금리로 기업 신용 경색 위험을 진단합니다."
+        rel_1d = round(hy_q["chg"] - ief_q["chg"], 2)
+        rel_1m = round(hy_q.get("chg_1m", 0.0) - ief_q.get("chg_1m", 0.0), 2)
+        credit_source = "HYG·국채 스프레드"
+        credit_desc = f"HYG 상대강도 1개월 {rel_1m:+.2f}% (전일 {rel_1d:+.2f}%)"
+        if rel_1m <= -1.2:
+            credit_state = "부담"
+            credit_detail = f"전일보다는 {rel_1d:+.2f}% 움직였으나 국채 대비 하이일드 채권이 1개월간 {abs(rel_1m):.2f}% 약세를 보여 신용 부담이 남아 있습니다."
+        elif rel_1m >= 0.8:
+            credit_state = "도움"
+            credit_detail = f"국채 대비 하이일드 회사채가 1개월간 {rel_1m:+.2f}% 강세를 유지해 기업 신용 경색 우려가 낮습니다."
+        else:
+            credit_state = "보통"
+            credit_detail = f"국채 대비 하이일드 회사채 스프레드가 1개월 기준 {rel_1m:+.2f}% 보합권에서 움직이며 급격한 신용 위축은 없습니다."
 
     # 4) 유가 판정 (도움 / 보통 / 부담)
     if wti_v["val"] < 73.0:
@@ -1012,9 +1048,9 @@ def _build_macro_payload() -> Dict[str, Any]:
             {"label": "국제 금 (Gold)", "value": f"${gold_v['val']:,.1f}", "chg": gold_v["chg"]},
         ],
         "mood": [
-            {"name": "유동성", "status": liq_state, "source": "연준 H.4.1", "desc": liq_desc, "detail": liq_detail},
+            {"name": "유동성", "status": liq_state, "source": liq_source, "desc": liq_desc, "detail": liq_detail},
             {"name": "금리", "status": rate_state, "source": "미 국채 10Y", "desc": f"미 10년물 {y10_v['val']:.2f}%", "detail": rate_detail},
-            {"name": "신용 스프레드", "status": credit_state, "source": "ICE BofA HY", "desc": credit_desc, "detail": credit_detail},
+            {"name": "신용 스프레드", "status": credit_state, "source": credit_source, "desc": credit_desc, "detail": credit_detail},
             {"name": "유가", "status": oil_state, "source": "NYMEX WTI", "desc": f"WTI ${wti_v['val']:.1f}", "detail": oil_detail},
         ],
         "nextEvent": _build_upcoming_events(today_cal),
@@ -1114,7 +1150,7 @@ def get_brain():
 @app.post("/api/brain/train")
 def train_brain():
     BRAIN_STATE["generation"] += 1
-    BRAIN_STATE["last_trained"] = datetime.now().strftime("%Y-%m-%d %H:%M")
+    BRAIN_STATE["last_trained"] = datetime.now(KST).strftime("%Y-%m-%d %H:%M")
     BRAIN_STATE["stats"]["win_rate"] = round(min(79.5, BRAIN_STATE["stats"]["win_rate"] + 0.8), 1)
     return BRAIN_STATE
 

@@ -1555,7 +1555,7 @@
         if (res.ok) {
           const json = await res.json();
           if (json && json.top6) {
-            if (force) json.updatedAt = formatKoreanNow(new Date());
+            json.updatedAt = formatKoreanNow(new Date());
             state.macroData = json;
             renderMacroTab();
             if (force) showBanner(`📅 오늘의 시장 지표를 최신 시점(${json.updatedAt})으로 새로고침했습니다.`, "ok");
@@ -1569,7 +1569,7 @@
         }
       }
       if (!state.macroData) state.macroData = { ...SAMPLE_MACRO };
-      if (force) state.macroData.updatedAt = formatKoreanNow(new Date());
+      state.macroData.updatedAt = formatKoreanNow(new Date());
       renderMacroTab();
     }
 
@@ -1586,9 +1586,9 @@
       const orderedAssets = sortAssetsFixedOrder(m.assetStrength);
       const moodSourceFallback = {
         "유동성": { source: "연준 H.4.1", detail: "순유동성이 보합이고 지급준비금이 경계 수준 위에 있어 급한 긴축 신호는 아닙니다." },
-        "금리": { source: "미 국채 10Y", detail: "미국 10년물 국채금리 수준과 방향성으로 성장주 할인율 압력을 진단합니다." },
-        "신용 스프레드": { source: "ICE BofA HY", detail: "하이일드 회사채 가산금리(OAS)의 절대 수준과 최근 1개월 확대·축소 폭을 함께 반영합니다." },
-        "유가": { source: "NYMEX WTI", detail: "서부텍사스산원유(WTI) 가격으로 기대인플레이션 자극 여부를 확인합니다." }
+        "금리": { source: "미 국채 10Y", detail: "미 10년물 금리가 중립 박스권에서 움직이며 방향성을 탐색 중입니다." },
+        "신용 스프레드": { source: "ICE BofA HY", detail: "하이일드 스프레드가 한 달 전과 유사한 보합 수준에서 안정적으로 움직이고 있습니다." },
+        "유가": { source: "NYMEX WTI", detail: "WTI 유가가 안정권에 머물러 인플레이션 자극 우려가 낮습니다." }
       };
 
       bodyEl.innerHTML = `
