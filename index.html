@@ -84,62 +84,72 @@
 <body class="min-h-screen pb-12">
   <!-- 상단 고정 헤더 -->
   <header class="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-300 shadow-sm">
-    <div class="max-w-7xl mx-auto px-5 py-3 space-y-2.5">
+    <div class="max-w-7xl mx-auto px-3.5 sm:px-5 py-2.5 sm:py-3 space-y-2.5">
       <!-- 1행: 타이틀 + 종목 조회 -->
-      <div class="flex items-center justify-between gap-4">
-        <div class="flex items-center gap-3">
-          <div class="w-11 h-11 rounded-xl bg-[#1B3664] border border-[#E5C158]/65 flex items-center justify-center shadow-md shrink-0">
-            <svg viewBox="0 0 24 24" class="w-9 h-9" fill="none">
-              <path d="M6.4 6.8V4.0H8.3V5.4" stroke="#E5C158" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" />
-              <path d="M2.2 10.6L12 2.6L21.8 10.6" stroke="#E5C158" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" />
-              <path d="M4.6 9.1V20.6H19.4V9.1" stroke="#E5C158" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" />
-              <line x1="7.6" y1="12.6" x2="7.6" y2="19.1" stroke="#F24843" stroke-width="0.9" />
-              <rect x="6.8" y="14.0" width="1.6" height="3.8" rx="0.3" fill="#F24843" />
-              <line x1="10.5" y1="10.8" x2="10.5" y2="19.1" stroke="#60A5FA" stroke-width="0.9" />
-              <rect x="9.7" y="12.0" width="1.6" height="5.4" rx="0.3" fill="#60A5FA" />
-              <line x1="13.5" y1="11.8" x2="13.5" y2="19.1" stroke="#F24843" stroke-width="0.9" />
-              <rect x="12.7" y="13.2" width="1.6" height="4.4" rx="0.3" fill="#F24843" />
-              <line x1="16.4" y1="9.6" x2="16.4" y2="19.1" stroke="#60A5FA" stroke-width="0.9" />
-              <rect x="15.6" y="10.8" width="1.6" height="6.8" rx="0.3" fill="#60A5FA" />
-              <path d="M4.6 18.6L10.1 14.3L13.4 15.8L19.9 9.5" stroke="#1B3664" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
-              <path d="M4.6 18.6L10.1 14.3L13.4 15.8L19.9 9.5" stroke="#F24843" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-              <path d="M17.2 9.4H20.0V12.2" stroke="#F24843" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-          </div>
-          <div>
-            <div class="flex items-center gap-2">
-              <h1 class="text-lg font-black tracking-tight text-[#1B3664]">우리집 월가</h1>
-              <span class="text-[11px] font-extrabold tracking-widest text-slate-500 hidden sm:inline">HOME WALL ST.</span>
-              <span class="px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-[#1B3664] text-[#E5C158]">v5.8</span>
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 sm:gap-3">
+            <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[#1B3664] border border-[#E5C158]/65 flex items-center justify-center shadow-md shrink-0">
+              <svg viewBox="0 0 24 24" class="w-8 h-8 sm:w-9 sm:h-9" fill="none">
+                <path d="M6.4 6.8V4.0H8.3V5.4" stroke="#E5C158" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" />
+                <path d="M2.2 10.6L12 2.6L21.8 10.6" stroke="#E5C158" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" />
+                <path d="M4.6 9.1V20.6H19.4V9.1" stroke="#E5C158" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" />
+                <line x1="7.6" y1="12.6" x2="7.6" y2="19.1" stroke="#F24843" stroke-width="0.9" />
+                <rect x="6.8" y="14.0" width="1.6" height="3.8" rx="0.3" fill="#F24843" />
+                <line x1="10.5" y1="10.8" x2="10.5" y2="19.1" stroke="#60A5FA" stroke-width="0.9" />
+                <rect x="9.7" y="12.0" width="1.6" height="5.4" rx="0.3" fill="#60A5FA" />
+                <line x1="13.5" y1="11.8" x2="13.5" y2="19.1" stroke="#F24843" stroke-width="0.9" />
+                <rect x="12.7" y="13.2" width="1.6" height="4.4" rx="0.3" fill="#F24843" />
+                <line x1="16.4" y1="9.6" x2="16.4" y2="19.1" stroke="#60A5FA" stroke-width="0.9" />
+                <rect x="15.6" y="10.8" width="1.6" height="6.8" rx="0.3" fill="#60A5FA" />
+                <path d="M4.6 18.6L10.1 14.3L13.4 15.8L19.9 9.5" stroke="#1B3664" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+                <path d="M4.6 18.6L10.1 14.3L13.4 15.8L19.9 9.5" stroke="#F24843" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                <path d="M17.2 9.4H20.0V12.2" stroke="#F24843" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
             </div>
-            <p id="dataSourceText" class="text-xs text-slate-500">
-              내장 프리셋 · /api/quote 20초 캐시 · 환율 1$ = 1,353원
-            </p>
+            <div>
+              <div class="flex items-center gap-2">
+                <h1 class="text-base sm:text-lg font-black tracking-tight text-[#1B3664]">우리집 월가</h1>
+                <span class="text-[11px] font-extrabold tracking-widest text-slate-500 hidden sm:inline">HOME WALL ST.</span>
+                <span class="px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-[#1B3664] text-[#E5C158]">v5.8</span>
+              </div>
+              <p id="dataSourceText" class="text-[11px] sm:text-xs text-slate-500 truncate max-w-[230px] sm:max-w-none">
+                내장 프리셋 · /api/quote 20초 캐시 · 환율 1$ = 1,353원
+              </p>
+            </div>
           </div>
+
+          <button
+            type="button"
+            onclick="document.getElementById('accessGateModal').classList.remove('hidden')"
+            class="sm:hidden px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold bg-slate-100 text-[#1B3664] border border-slate-300 hover:bg-slate-200 cursor-pointer shrink-0"
+          >
+            🔐 이용권
+          </button>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 w-full sm:w-auto">
           <button
             id="openAuthModalBtn"
             type="button"
             onclick="document.getElementById('accessGateModal').classList.remove('hidden')"
-            class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-slate-100 text-[#1B3664] border border-slate-300 hover:bg-slate-200 cursor-pointer transition-colors"
+            class="hidden sm:inline-flex px-3 py-1.5 rounded-xl text-xs font-extrabold bg-slate-100 text-[#1B3664] border border-slate-300 hover:bg-slate-200 cursor-pointer transition-colors shrink-0"
             title="멤버십 이용권 인증창 열기"
           >
             🔐 이용권 창
           </button>
-          <form id="searchForm" class="flex items-center gap-2">
+          <form id="searchForm" class="flex items-center gap-2 flex-1 sm:flex-initial">
             <input
               id="tickerInput"
               type="text"
-              placeholder="종목명/티커 (예: 엔비디아, 삼성전자, NVDA)"
-              class="px-3 py-1.5 text-[13px] bg-white border border-slate-300 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#1B3664] w-60 font-medium"
+              placeholder="종목명/티커 (엔비디아, 삼성전자)"
+              class="px-3 py-1.5 text-[13px] bg-white border border-slate-300 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#1B3664] flex-1 sm:w-60 font-medium"
             />
             <button
               type="submit"
-              class="px-4 py-1.5 rounded-xl text-[13px] font-extrabold bg-[#1B3664] text-white hover:bg-[#14294D] cursor-pointer shadow-sm transition-colors"
+              class="px-3.5 sm:px-4 py-1.5 rounded-xl text-[13px] font-extrabold bg-[#1B3664] text-white hover:bg-[#14294D] cursor-pointer shadow-sm transition-colors shrink-0"
             >
-              종목 조회
+              조회
             </button>
           </form>
         </div>
@@ -272,7 +282,7 @@
   </div>
 
   <!-- 메인 콘텐츠 -->
-  <main class="max-w-7xl mx-auto px-5 pt-4 space-y-4">
+  <main class="max-w-7xl mx-auto px-3.5 sm:px-5 pt-4 space-y-4">
     <!-- ================================================================
          TAB 1: 📅 오늘의 시장 (달력 메모 스타일 매크로 브리핑룸)
          ================================================================ -->
@@ -314,20 +324,20 @@
           </span>
         </div>
 
-        <div id="officeFloorGrid" class="grid grid-cols-3 gap-3"></div>
+        <div id="officeFloorGrid" class="grid grid-cols-1 lg:grid-cols-3 gap-3"></div>
       </div>
 
       <!-- 현재 선택 종목 요약 바 -->
-      <div class="bg-white border border-slate-300 rounded-2xl p-4 shadow-sm flex items-center justify-between gap-4">
+      <div class="bg-white border border-slate-300 rounded-2xl p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
         <div>
-          <div class="flex items-center gap-2">
-            <h2 id="summaryTitle" class="text-xl font-black text-slate-900">NVDA · 엔비디아</h2>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h2 id="summaryTitle" class="text-lg sm:text-xl font-black text-slate-900">NVDA · 엔비디아</h2>
             <span id="summaryMarketBadge" class="px-2.5 py-0.5 text-xs font-bold rounded border bg-[#1B3664]/10 text-[#1B3664] border-[#1B3664]/25">🇺🇸 US Market</span>
             <span id="summarySupplyBadge" class="px-2.5 py-0.5 text-xs font-bold rounded bg-slate-100 text-slate-700 border border-slate-300">수급: 강한 돌파 수급 유입</span>
           </div>
-          <p id="summarySub" class="text-[13px] text-slate-600 mt-1">⚡ 단기 스윙 기준 · 5일 ATR: $4.35 · 중심선(P): $141.20</p>
+          <p id="summarySub" class="text-xs sm:text-[13px] text-slate-600 mt-1">⚡ 단기 스윙 기준 · 5일 ATR: $4.35 · 중심선(P): $141.20</p>
         </div>
-        <div class="text-right">
+        <div class="flex sm:block items-baseline justify-between pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100 sm:text-right">
           <div id="summaryPrice" class="text-2xl font-black font-mono text-[#1B3664]">$141.80</div>
           <div id="summaryChange" class="text-[13px] font-bold text-emerald-700">+2.42% (전일 대비)</div>
         </div>
@@ -374,8 +384,8 @@
       </details>
 
       <!-- 실전 매매 계산기 & 트레일링 스탑 패널 -->
-      <div class="bg-white border border-slate-300 rounded-2xl p-5 shadow-sm space-y-4">
-        <div class="flex items-center justify-between gap-3 pb-3 border-b border-slate-200">
+      <div class="bg-white border border-slate-300 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200">
           <div>
             <h3 id="calcTitle" class="text-base font-black text-slate-900">
               ⚡ 실전 주문 계산기 — 엔비디아 (NVDA)
@@ -384,7 +394,7 @@
               자동 계산 주문 수량: 0주 · 예상 잔여 현금: $0.00
             </p>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
             <button
               id="applyAtrStopBtn"
               type="button"
@@ -398,7 +408,7 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-5 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
           <div>
             <label id="investLabel" class="block text-[11px] font-bold text-slate-700 mb-1">총 매수 투입금액 ($)</label>
             <input id="investInput" type="number" step="100" value="10000" class="w-full px-3 py-1.5 rounded-lg bg-white border border-slate-300 font-mono text-sm font-bold text-slate-900 focus:outline-none focus:border-[#1B3664]" />
@@ -407,7 +417,7 @@
             <label id="entryLabel" class="block text-[11px] font-bold text-slate-700 mb-1">기준 매수가 ($)</label>
             <input id="entryInput" type="number" step="0.1" value="141.8" class="w-full px-3 py-1.5 rounded-lg bg-white border border-slate-300 font-mono text-sm font-bold text-[#1B3664] focus:outline-none focus:border-[#1B3664]" />
           </div>
-          <div>
+          <div class="col-span-2 sm:col-span-1">
             <label id="splitLabel" class="block text-[11px] font-bold text-slate-700 mb-1">1차 익절 비중 (40% / 잔여 60%)</label>
             <input id="splitSlider" type="range" min="20" max="80" step="10" value="40" class="w-full accent-[#1B3664] mt-2.5 cursor-pointer" />
           </div>
@@ -424,7 +434,7 @@
           </div>
         </div>
 
-        <div id="calcResultCards" class="grid grid-cols-3 gap-3"></div>
+        <div id="calcResultCards" class="grid grid-cols-1 md:grid-cols-3 gap-3"></div>
 
         <!-- 증권사 자동감시 트레일링 스탑 패널 -->
         <div class="p-4 rounded-xl bg-[#1B3664]/5 border border-[#1B3664]/20 space-y-3">
@@ -1366,25 +1376,25 @@
       document.getElementById("summaryChange").className = `text-[13px] font-bold ${d.chgPct >= 0 ? "text-emerald-700" : "text-rose-700"}`;
 
       document.getElementById("yeonuBriefingCard").innerHTML = `
-        <div class="flex items-center justify-between border-b border-slate-200 pb-2">
-          <div class="flex items-center gap-2">
+        <div class="flex items-center justify-between gap-2 border-b border-slate-200 pb-2 flex-wrap">
+          <div class="flex items-center gap-2 flex-wrap">
             <span class="font-black text-[#1B3664] text-[15px]">① 연우 팀장 · 기업 기초체력 (펀더멘털)</span>
             <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600">${d.fundamental.source || (isKr ? "네이버금융" : "TradingView")}</span>
           </div>
-          <span class="px-2.5 py-0.5 rounded-full border text-xs font-extrabold ${verdictBadgeCls(v.yeonu)}">${v.yeonu}</span>
+          <span class="px-2.5 py-0.5 rounded-full border text-xs font-extrabold whitespace-nowrap ${verdictBadgeCls(v.yeonu)}">${v.yeonu}</span>
         </div>
-        <div class="grid grid-cols-3 gap-2">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
             <div class="text-[11px] font-bold text-slate-500 mb-0.5">이익 성장 (EPS · 매출)</div>
-            <div class="font-extrabold text-slate-900 truncate">${d.fundamental.epsGrowth || d.fundamental.sector}</div>
+            <div class="font-extrabold text-slate-900 leading-snug break-keep">${d.fundamental.epsGrowth || d.fundamental.sector}</div>
           </div>
           <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
             <div class="text-[11px] font-bold text-slate-500 mb-0.5">현금흐름 · 재무체력</div>
-            <div class="font-extrabold text-slate-900 truncate">${d.fundamental.cashFlow || "영업현금흐름 흑자 · 재무 안정"}</div>
+            <div class="font-extrabold text-slate-900 leading-snug break-keep">${d.fundamental.cashFlow || "영업현금흐름 흑자 · 재무 안정"}</div>
           </div>
           <div class="p-2.5 rounded-xl bg-[#1B3664]/8 border border-[#1B3664]/20">
             <div class="text-[11px] font-bold text-[#1B3664] mb-0.5">월가 평가 / 목표가</div>
-            <div class="font-extrabold text-[#1B3664] truncate">${d.fundamental.opinion}</div>
+            <div class="font-extrabold text-[#1B3664] leading-snug break-keep">${d.fundamental.opinion}</div>
           </div>
         </div>
         <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2 flex-1">
@@ -1396,25 +1406,25 @@
       `;
 
       document.getElementById("jangungBriefingCard").innerHTML = `
-        <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+        <div class="flex items-center justify-between gap-2 border-b border-slate-200 pb-2 flex-wrap">
           <span class="font-black text-amber-800 text-[15px]">② 장웅 팀장 · 차트/패턴 &amp; 수급 힘</span>
-          <span class="px-2.5 py-0.5 rounded-full border text-xs font-extrabold ${verdictBadgeCls(v.jangung)}">${v.jangung}</span>
+          <span class="px-2.5 py-0.5 rounded-full border text-xs font-extrabold whitespace-nowrap ${verdictBadgeCls(v.jangung)}">${v.jangung}</span>
         </div>
         ${jangungReasonHtml}
-        <div class="grid grid-cols-2 gap-2">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
             <div class="text-[11px] font-bold text-slate-500 mb-0.5">패턴 / 구조</div>
-            <div class="font-extrabold text-amber-900 truncate">${d.pattern.label}</div>
+            <div class="font-extrabold text-amber-900 leading-snug break-keep">${d.pattern.label}</div>
           </div>
           <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
             <div class="text-[11px] font-bold text-slate-500 mb-0.5">시장 힘 (거래량 · 매수세)</div>
-            <div class="font-extrabold text-slate-900 truncate">평소 ${sp.rvol}배 · 매수 ${sp.buyPressure}% (${sp.buyPressure >= 55 ? "매수 우세" : "관망"})</div>
+            <div class="font-extrabold text-slate-900 leading-snug break-keep">평소 ${sp.rvol}배 · 매수 ${sp.buyPressure}% (${sp.buyPressure >= 55 ? "매수 우세" : "관망"})</div>
           </div>
         </div>
         <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5 text-slate-700 flex-1">
-          <p>• <strong class="text-amber-900">이평/RS:</strong> ${d.pattern.vcp}</p>
-          <p>• <strong class="text-amber-900">캔들:</strong> ${d.pattern.candle}</p>
-          <p>• <strong class="text-amber-900">핵심 구간:</strong> ${d.pattern.level}</p>
+          <p class="break-keep">• <strong class="text-amber-900">이평/RS:</strong> ${d.pattern.vcp}</p>
+          <p class="break-keep">• <strong class="text-amber-900">캔들:</strong> ${d.pattern.candle}</p>
+          <p class="break-keep">• <strong class="text-amber-900">핵심 구간:</strong> ${d.pattern.level}</p>
         </div>
       `;
 
