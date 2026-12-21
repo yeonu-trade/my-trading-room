@@ -35,6 +35,7 @@ MACRO_TTL_SEC = 3600
 
 FX_CACHE: Dict[str, Any] = {"ts": 0.0, "rate": 1353.0}
 KR_SEARCH_CACHE: Dict[str, str] = {}
+US_SEARCH_CACHE: Dict[str, str] = {}
 
 KR_NAME_TO_CODE: Dict[str, str] = {
     "삼성전자": "005930",
@@ -45,6 +46,16 @@ KR_NAME_TO_CODE: Dict[str, str] = {
     "브로드컴": "AVGO",
     "마이크로소프트": "MSFT",
     "팔란티어": "PLTR",
+    "애플": "AAPL",
+    "테슬라": "TSLA",
+    "아마존": "AMZN",
+    "알파벳": "GOOGL",
+    "구글": "GOOGL",
+    "메타": "META",
+    "AMD": "AMD",
+    "에이엠디": "AMD",
+    "넷플릭스": "NFLX",
+    "코스트코": "COST",
 }
 
 KN_NAMES: Dict[str, str] = {
@@ -56,6 +67,14 @@ KN_NAMES: Dict[str, str] = {
     "AVGO": "브로드컴",
     "MSFT": "마이크로소프트",
     "PLTR": "팔란티어",
+    "AAPL": "애플",
+    "TSLA": "테슬라",
+    "AMZN": "아마존",
+    "GOOGL": "알파벳",
+    "META": "메타",
+    "AMD": "AMD",
+    "NFLX": "넷플릭스",
+    "COST": "코스트코",
 }
 
 BRAIN_STATE: Dict[str, Any] = {
@@ -113,6 +132,54 @@ def _search_kr_ticker_naver(query: str) -> Optional[Dict[str, str]]:
     return None
 
 
+def _search_us_ticker_yahoo(query: str) -> Optional[Dict[str, str]]:
+    """한글 미국·해외 종목명을 영문 번역 및 Yahoo Finance 자동완성으로 티커 변환."""
+    cleaned = (query or "").strip()
+    key = cleaned.lower()
+    if not key:
+        return None
+    if key in US_SEARCH_CACHE:
+        cached_tk = US_SEARCH_CACHE[key]
+        return {"code": cached_tk, "name": KN_NAMES.get(cached_tk, cleaned)}
+
+    search_terms: List[str] = [cleaned]
+    if re.search(r"[가-힣]", cleaned):
+        try:
+            tr = requests.get(
+                "https://translate.googleapis.com/translate_a/single",
+                params={"client": "gtx", "sl": "ko", "tl": "en", "dt": "t", "q": cleaned},
+                timeout=3,
+            )
+            if tr.status_code == 200:
+                tr_data = tr.json()
+                en_name = "".join(part[0] for part in (tr_data[0] or []) if part and part[0]).strip()
+                if en_name:
+                    search_terms.insert(0, en_name)
+        except Exception:
+            pass
+
+    for term in search_terms:
+        try:
+            resp = requests.get(
+                "https://query2.finance.yahoo.com/v1/finance/search",
+                params={"q": term, "quotesCount": 6, "newsCount": 0, "enableFuzzyQuery": "true"},
+                headers={"User-Agent": "Mozilla/5.0"},
+                timeout=3.5,
+            )
+            if resp.status_code == 200:
+                quotes = (resp.json() or {}).get("quotes") or []
+                for q in quotes:
+                    sym = str(q.get("symbol") or "").strip().upper()
+                    qtype = str(q.get("quoteType") or "").upper()
+                    if sym and "." not in sym and qtype in ("EQUITY", "ETF", "INDEX", "CRYPTOCURRENCY", ""):
+                        US_SEARCH_CACHE[key] = sym
+                        KN_NAMES.setdefault(sym, cleaned)
+                        return {"code": sym, "name": cleaned}
+        except Exception:
+            continue
+    return None
+
+
 def _resolve_ticker(raw_ticker: str) -> Dict[str, str]:
     cleaned = (raw_ticker or "").strip()
     upper = cleaned.upper()
@@ -126,9 +193,12 @@ def _resolve_ticker(raw_ticker: str) -> Dict[str, str]:
     if re.fullmatch(r"\d{6}", compact):
         return {"code": compact, "name": KN_NAMES.get(compact, compact)}
     if re.search(r"[가-힣]", cleaned):
-        found = _search_kr_ticker_naver(cleaned)
-        if found:
-            return found
+        found_kr = _search_kr_ticker_naver(cleaned)
+        if found_kr:
+            return found_kr
+        found_us = _search_us_ticker_yahoo(cleaned)
+        if found_us:
+            return found_us
     return {"code": upper, "name": KN_NAMES.get(upper, cleaned or upper)}
 
 
