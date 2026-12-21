@@ -189,14 +189,28 @@ BRAIN_STATE: Dict[str, Any] = {
 }
 
 SCAN_UNIVERSE = [
-    ("NVDA", "엔비디아", "US", "AI 반도체 · GPU"),
-    ("AVGO", "브로드컴", "US", "AI 맞춤형 ASIC"),
-    ("MSFT", "마이크로소프트", "US", "클라우드 · AI"),
-    ("PLTR", "팔란티어", "US", "국방·기업 AI"),
+    # 미국 대표 (다우30 · S&P500 · 나스닥100 · NYSE/나스닥 중형성장)
+    ("NVDA", "엔비디아", "US", "S&P500 · 나스닥100 · AI 반도체"),
+    ("AVGO", "브로드컴", "US", "S&P500 · 나스닥100 · AI ASIC"),
+    ("MSFT", "마이크로소프트", "US", "다우30 · S&P500 · 나스닥100"),
+    ("AAPL", "애플", "US", "다우30 · S&P500 · 나스닥100"),
+    ("META", "메타", "US", "S&P500 · 나스닥100 · AI 플랫폼"),
+    ("AMZN", "아마존", "US", "다우30 · S&P500 · 나스닥100"),
+    ("PLTR", "팔란티어", "US", "S&P500 · 나스닥100 · 국방AI"),
+    ("JPM", "JP모건", "US", "다우30 · S&P500 · NYSE 대형금융"),
+    ("VRT", "버티브 홀딩스", "US", "NYSE · AI 데이터센터 전력"),
+    ("RKLB", "로켓랩", "US", "나스닥 중형성장 · 우주항공"),
+    ("IONQ", "아이온큐", "US", "NYSE 중형성장 · 양자컴퓨팅"),
     ("QLD", "ProShares 나스닥100 2배", "US", "나스닥100 2x ETF"),
     ("SOXX", "iShares 반도체 ETF", "US", "미국 반도체 ETF"),
-    ("005930", "삼성전자", "KR", "종합 반도체 · HBM"),
-    ("000660", "SK하이닉스", "KR", "AI HBM 메모리"),
+    # 한국 대표 (코스피 · 코스닥)
+    ("005930", "삼성전자", "KR", "코스피 · 종합 반도체 · HBM"),
+    ("000660", "SK하이닉스", "KR", "코스피 · AI HBM 메모리"),
+    ("005380", "현대차", "KR", "코스피 · 글로벌 완성차·로보틱스"),
+    ("034020", "두산에너빌리티", "KR", "코스피 · 원전·가스터빈"),
+    ("138040", "메리츠금융지주", "KR", "코스피 · 대표 금융주"),
+    ("247540", "에코프로비엠", "KR", "코스닥 · 2차전지 양극재"),
+    ("196170", "알테오젠", "KR", "코스닥 · 바이오 플랫폼 대장주"),
 ]
 
 
@@ -802,15 +816,72 @@ def _analyze_ticker(raw_ticker: str) -> Dict[str, Any]:
 
     is_bull_wma = wma10 > wma20 and wma20 > wma50
     is_long_wma = wma50 > wma150 and wma150 > wma200
-    swing_jangung = "통과" if (is_bull_wma and price >= wma20 and buy_pressure >= 53) else ("주의" if price >= wma50 else "거부")
-    long_jangung = "통과" if (is_long_wma and price >= wma50) else ("주의" if price >= wma150 else "거부")
+    gap_20_pct = ((price - wma20) / wma20 * 100.0) if wma20 > 0 else 0.0
+    is_overextended = gap_20_pct > 6.0
+
+    if is_bull_wma and price >= wma20 and buy_pressure >= 53 and not is_overextended:
+        swing_jangung = "통과"
+        jangung_reason = f"10·20·50WMA 정배열 · 20WMA 이격 +{gap_20_pct:.1f}%(적정 안착권) · 매수압력 {buy_pressure}% 우세"
+    elif is_bull_wma and price >= wma20 and is_overextended:
+        swing_jangung = "주의"
+        jangung_reason = f"큰 추세는 정배열이나 20WMA 대비 단기 이격 +{gap_20_pct:.1f}% 과열 구간 — 추격 금지, 눌림목 분할 대기"
+    elif price >= wma50:
+        swing_jangung = "주의"
+        jangung_reason = f"50WMA({wma50:,}) 상단 유지 중이나 단기 이평·수급 수렴 확인 필요 — 분할 대기"
+    else:
+        swing_jangung = "거부"
+        jangung_reason = f"핵심 추세선 50WMA({wma50:,}) 하회 및 수급 약세로 진입 보류"
+
+    long_jangung = "통과" if (is_long_wma and price >= wma50 and gap_20_pct <= 14.0) else ("주의" if price >= wma150 else "거부")
     swing_inbeom = "진입 적합" if swing_jangung == "통과" else ("분할 대기" if swing_jangung == "주의" else "관망")
     long_inbeom = "진입 적합" if long_jangung == "통과" else ("분할 대기" if long_jangung == "주의" else "관망")
+
+    # 5대 실전 발굴 기준 복합 평가 + 가산점
+    high_52w = float(df["High"].max())
+    pct_from_52w = ((high_52w - price) / high_52w * 100.0) if high_52w > 0 else 99.0
+    wma_spread_pct = abs(wma10 - wma20) / wma20 * 100.0 if wma20 > 0 else 99.0
+    atr_pct = (atr / price * 100.0) if price > 0 else 99.0
+
+    signal_tags: List[str] = []
+    signal_codes: List[str] = []
+    bonus_pts = 0
+
+    if rvol >= 1.5 and buy_pressure >= 58:
+        signal_tags.append(f"🔥 거래량 폭발 ({rvol}x)")
+        signal_codes.append("VOL")
+        bonus_pts += 4
+    if st_short["k"] > st_short["d"] and st_mid["k"] > st_mid["d"] and is_bull_wma:
+        signal_tags.append("🚀 골든크로스 돌파")
+        signal_codes.append("GC")
+        bonus_pts += 3
+    elif wma10 <= wma20 and wma_spread_pct <= 1.8 and st_short["k"] >= st_short["d"]:
+        signal_tags.append("✨ 골든크로스 직전")
+        signal_codes.append("GC")
+        bonus_pts += 3
+    if 0.0 <= pct_from_52w <= 15.0:
+        signal_tags.append("🏔️ 52주 신고가 근접")
+        signal_codes.append("HIGH52")
+        bonus_pts += 3
+    if wma_spread_pct <= 2.2 or atr_pct <= 3.2:
+        signal_tags.append("🗜️ VCP 스퀴즈")
+        signal_codes.append("VCP")
+        bonus_pts += 3
+    if chg_pct > 0 and buy_pressure >= 60 and price >= wma20:
+        signal_tags.append("💪 RS 주도주")
+        signal_codes.append("RS")
+        bonus_pts += 3
+    if piv_s2 <= price <= piv_p and price >= wma50:
+        signal_tags.append("🎯 피벗 눌림목 안착")
+        signal_codes.append("PULLBACK")
+        bonus_pts += 2
+
+    signal_tag = " · ".join(signal_tags[:3]) if signal_tags else "📈 추세 지속 · 수급 관찰"
 
     trend_sc = min(96, max(45, int(68 + (12 if is_bull_wma else -6) + (8 if price > piv_p else -4))))
     fund_sc = min(95, max(55, int(82 + (6 if "+" in eps_growth else 0))))
     sup_sc = min(95, max(45, int(55 + (rvol - 1.0) * 20 + (buy_pressure - 50) * 0.6)))
-    total_sc = int(round((trend_sc + fund_sc + sup_sc) / 3))
+    base_sc = int(round((trend_sc + fund_sc + sup_sc) / 3))
+    total_sc = min(98, base_sc + min(8, bonus_pts))
 
     return {
         "ticker": code,
@@ -821,6 +892,7 @@ def _analyze_ticker(raw_ticker: str) -> Dict[str, Any]:
         "chgPct": chg_pct,
         "fxRate": fx_rate,
         "dataSource": f"실시간 멀티소스 ({src_used})",
+        "jangungReason": jangung_reason,
         "seekingAlphaUrl": "" if is_kr else f"https://seekingalpha.com/symbol/{code}",
         "finvizUrl": "" if is_kr else f"https://finviz.com/quote.ashx?t={code}",
         "verdicts": {
@@ -863,8 +935,9 @@ def _analyze_ticker(raw_ticker: str) -> Dict[str, Any]:
             "supply": sup_sc,
             "total": total_sc,
             "fit": "단기 스윙 · 핵심 장투" if (is_bull_wma and is_long_wma) else ("핵심 장투" if is_long_wma else "단기 스윙"),
-            "verdict": "편입 후보" if total_sc >= 78 else "관심 관찰",
-            "tag": "정배열 돌파" if is_bull_wma else "눌림목 관찰",
+            "verdict": "편입 후보" if total_sc >= 74 else "관심 관찰",
+            "tag": signal_tag,
+            "signals": signal_codes,
         },
     }
 
@@ -1264,11 +1337,14 @@ def get_quote(ticker: str):
 @app.get("/api/scan")
 def run_scan(market: str = "ALL"):
     items: List[Dict[str, Any]] = []
-    for tk, _, mkt, _ in SCAN_UNIVERSE:
+    for tk, _, mkt, index_label in SCAN_UNIVERSE:
         if market != "ALL" and mkt != market:
             continue
         try:
-            items.append(get_quote(tk))
+            q = dict(get_quote(tk))
+            q["fundamental"] = dict(q.get("fundamental") or {})
+            q["fundamental"]["sector"] = index_label
+            items.append(q)
         except Exception:
             pass
     return {"count": len(items), "items": items}

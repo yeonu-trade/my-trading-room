@@ -110,8 +110,9 @@
             <div>
               <div class="flex items-center gap-2">
                 <h1 class="text-base sm:text-lg font-black tracking-tight text-[#1B3664]">우리집 월가</h1>
-                <span class="text-[11px] font-extrabold tracking-widest text-slate-500 hidden sm:inline">HOME WALL ST.</span>
-                <span class="px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-[#1B3664] text-[#E5C158]">v5.8</span>
+                <span class="px-2 py-0.5 text-[10px] font-mono font-extrabold bg-[#1B3664] text-[#E5C158] rounded">
+                  HOME WALL ST.
+                </span>
               </div>
               <p id="dataSourceText" class="text-[11px] sm:text-xs text-slate-500 truncate max-w-[230px] sm:max-w-none">
                 내장 프리셋 · /api/quote 20초 캐시 · 환율 1$ = 1,353원
@@ -230,7 +231,7 @@
         >
           <span>🔍 종목발굴룸</span>
           <span id="navDiscoveryCount" class="px-2 py-0.5 rounded-full text-[11px] font-black bg-indigo-50 text-indigo-800 border border-indigo-200">
-            8
+            14
           </span>
         </button>
       </nav>
@@ -324,7 +325,7 @@
           </span>
         </div>
 
-        <div id="officeFloorGrid" class="grid grid-cols-1 lg:grid-cols-3 gap-3"></div>
+        <div id="officeFloorGrid" class="grid grid-cols-3 gap-1.5 sm:gap-3"></div>
       </div>
 
       <!-- 현재 선택 종목 요약 바 -->
@@ -484,30 +485,36 @@
             </span>
             <h2 class="text-lg font-black text-slate-900">종목발굴룸 — 스카우트 팀장 종합 스크리너</h2>
           </div>
-          <p class="text-[13px] text-slate-600 mt-1">추세·패턴 스캐너 · 뉴스·펀더멘털 봇 · 수급·거래량 봇 합산 점수 (다우30 · S&amp;P500 · 국내 주도주)</p>
+          <p class="text-[13px] text-slate-600 mt-1">다우30 · S&amp;P500 · 나스닥100 · NYSE/중형성장 · 코스피 · 코스닥 | 복합 가산점 랭킹 &amp; 개별 시그널 필터</p>
         </div>
         <div class="flex items-center gap-2">
           <button id="liveScanBtn" type="button" class="px-3.5 py-1.5 rounded-xl text-[13px] font-extrabold bg-[#1B3664] text-white hover:bg-[#14294D] cursor-pointer shadow-sm">
             🔄 실시간 스캔
           </button>
-          <span id="screenerCountText" class="text-[13px] font-bold text-indigo-800 bg-indigo-50 border border-indigo-200 px-3 py-1 rounded-lg">총 8개 종목</span>
+          <span id="screenerCountText" class="text-[13px] font-bold text-indigo-800 bg-indigo-50 border border-indigo-200 px-3 py-1 rounded-lg">총 14개 종목</span>
         </div>
       </div>
 
-      <div class="bg-white border border-slate-300 rounded-2xl p-3.5 shadow-sm flex flex-wrap items-center justify-between gap-3 text-[13px]">
-        <div class="flex flex-wrap items-center gap-2">
-          <div id="filterMarketGroup" class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-300"></div>
-          <div id="filterFitGroup" class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-300"></div>
-          <div id="filterVerdictGroup" class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-300"></div>
+      <div class="bg-white border border-slate-300 rounded-2xl p-3.5 shadow-sm space-y-2.5 text-[13px]">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <div id="filterMarketGroup" class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-300"></div>
+            <div id="filterFitGroup" class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-300"></div>
+            <div id="filterVerdictGroup" class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-300"></div>
+          </div>
+          <input id="screenerSearchInput" type="text" placeholder="종목·섹터·특징 검색..." class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-[13px] text-slate-900 w-56 focus:outline-none focus:border-[#1B3664]" />
         </div>
-        <input id="screenerSearchInput" type="text" placeholder="종목·섹터·특징 검색..." class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-[13px] text-slate-900 w-56 focus:outline-none focus:border-[#1B3664]" />
+        <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-200">
+          <span class="text-xs font-extrabold text-slate-500 mr-1">🎯 시그널 필터:</span>
+          <div id="filterSignalGroup" class="flex flex-wrap items-center gap-1"></div>
+        </div>
       </div>
 
       <div class="bg-white border border-slate-300 rounded-2xl shadow-sm overflow-x-auto">
         <table class="w-full text-[13px] text-left">
           <thead class="bg-slate-50 border-b border-slate-200 text-slate-700 font-extrabold">
             <tr>
-              <th class="px-4 py-3">종목 / 시장</th>
+              <th class="px-4 py-3">종목 / 시장 · 시그널</th>
               <th class="px-3 py-3 text-right">현재가</th>
               <th class="px-3 py-3 text-center">적합 전략</th>
               <th class="px-3 py-3 text-center">종합점수</th>
@@ -518,6 +525,44 @@
           </thead>
           <tbody id="screenerTableBody" class="divide-y divide-slate-200"></tbody>
         </table>
+      </div>
+
+      <!-- 하단: 종목발굴 5대 실전 기준 안내 카드 -->
+      <div class="bg-white border border-indigo-200/80 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-800 border border-indigo-200 text-xs font-extrabold">GUIDE</span>
+            <h3 class="text-sm sm:text-base font-black text-slate-900">💡 스카우트 팀장 종목발굴 5대 핵심 기준 (복합 가산점 방식)</h3>
+          </div>
+          <span class="text-xs font-bold text-indigo-800 bg-indigo-50 px-2.5 py-1 rounded-lg">
+            "이미 폭등한 꼭대기주가 아닌, 막 고개를 들거나 숨 고르기 후 더 오를 종목 포착"
+          </span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs">
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+            <div class="font-black text-[#1B3664]">1. 💪 시장 대비 상대강도(RS)</div>
+            <p class="text-slate-600 leading-relaxed break-keep">지수가 횡보·하락할 때도 덜 빠지고 먼저 전고점을 뚫는 주도주를 선별해 가짜 돌파를 걸러냅니다.</p>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+            <div class="font-black text-[#1B3664]">2. 🏔️ 52주 신고가 근접 (85~98%)</div>
+            <p class="text-slate-600 leading-relaxed break-keep">52주 최고가 대비 15% 이내에 바짝 붙어 악성 본전 매물벽을 소화하고 신고가 랠리 문턱에 선 종목입니다.</p>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+            <div class="font-black text-[#1B3664]">3. 🗜️ 변동성 축소 (VCP 스퀴즈)</div>
+            <p class="text-slate-600 leading-relaxed break-keep">일일 변동폭과 거래량이 점차 줄어들며 에너지를 응축한 폭풍 전야 구간으로, 손절폭은 짧고 탄력은 큽니다.</p>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+            <div class="font-black text-[#1B3664]">4. 📈 연속 실적 · 이익 상향</div>
+            <p class="text-slate-600 leading-relaxed break-keep">분기 EPS·매출 두 자릿수 성장과 월가 목표주가 상향이 동반된 기관·외국인 선호 실적 주도주입니다.</p>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+            <div class="font-black text-[#1B3664]">5. 🔥 수급 폭발 · 골든크로스</div>
+            <p class="text-slate-600 leading-relaxed break-keep">평소 대비 거래량 급증(RVOL 1.5x+) 및 10·20WMA 골든크로스 돌파·직전 수렴 시점을 포착합니다.</p>
+          </div>
+        </div>
+        <p class="text-[11px] text-slate-500 pt-0.5">
+          ※ <strong>복합 가산점 원칙:</strong> 위 5가지 조건이 동시에 여러 개 겹칠수록 종합점수가 누적 가산되어 최상위 <strong>편입 후보</strong>로 올라오며, 단기 이격(+6% 초과) 과열 종목은 자동 제외·대기 처리됩니다.
+        </p>
       </div>
     </section>
   </main>
@@ -544,7 +589,7 @@
         pivot: { r2: 146.90, r1: 144.30, p: 141.20, s1: 138.60, s2: 135.50 },
         atr: 4.35,
         supply: { rvol: 1.48, buyPressure: 64.5, signal: "강한 돌파 수급 유입", naver: null },
-        fundamental: { sector: "🇺🇸 AI 반도체 · GPU", epsGrowth: "EPS +103% · 매출 +94%", cashFlow: "FCF +$60.8B · 부채비율 0.17", shortFloat: "RVOL 1.48x · 매수 64.5%", opinion: "Strong Buy · 목표 $175" },
+        fundamental: { sector: "S&P500 · 나스닥100 · AI 반도체", epsGrowth: "EPS +103% · 매출 +94%", cashFlow: "FCF +$60.8B · 부채비율 0.17", shortFloat: "RVOL 1.48x · 매수 64.5%", opinion: "Strong Buy · 목표 $175" },
         newsSummary: [
           "차세대 Blackwell 아키텍처 데이터센터 출하 본격화 및 하이퍼스케일러 CAPEX 확대",
           "SOXX 대비 20일 상대강도(RS) +6.8% 우위 · 50/150 WMA 정배열 유지",
@@ -558,7 +603,7 @@
         },
         preTrade: { event: "분기 실적 발표 D-28 (정상)", sector: "반도체 섹터 비중 35% 이내 권장", gap: "14일 ATR: $4.35 · 중심선 P: $141.20" },
         riskNote: { cot: "[CFTC] 나스닥100 상업거래자 순매수 우위 · 52주 위치 84%", rule: "50·150 정배열 및 피벗 S1 이탈 시 기계적 손절", autoGuide: "1차 익절(40%) 후 잔여 60% 트레일링 스탑 추적" },
-        discovery: { trend: 94, fund: 91, supply: 89, total: 91, fit: "단기 스윙 · 핵심 장투", verdict: "편입 후보", tag: "VCP 돌파 · 트리플 GC" }
+        discovery: { trend: 94, fund: 91, supply: 89, total: 94, fit: "단기 스윙 · 핵심 장투", verdict: "편입 후보", tag: "🚀 골든크로스 돌파 · 🗜️ VCP 스퀴즈 · 💪 RS 주도주", signals: ["GC", "VCP", "RS", "HIGH52"] }
       },
       AVGO: {
         ticker: "AVGO", name: "브로드컴", market: "US", currency: "USD",
@@ -572,7 +617,7 @@
         pivot: { r2: 190.20, r1: 187.40, p: 183.90, s1: 181.10, s2: 177.60 },
         atr: 5.10,
         supply: { rvol: 1.32, buyPressure: 61.8, signal: "매수 우위(매집)", naver: null },
-        fundamental: { sector: "🇺🇸 AI 맞춤형 ASIC · 네트워크", shortFloat: "RVOL 1.32x · 매수 61.8%", opinion: "Strong Buy · 목표 $215" },
+        fundamental: { sector: "S&P500 · 나스닥100 · AI ASIC", epsGrowth: "EPS +44% · 매출 +47%", cashFlow: "FCF +$22.4B · 부채비율 0.65", shortFloat: "RVOL 1.32x · 매수 61.8%", opinion: "Strong Buy · 목표 $215" },
         newsSummary: [
           "빅테크 맞춤형 AI 가속기(XPU) 수주 잔고 확대 및 VMware 시너지 지속",
           "20일 상대강도(RS) +5.1% · 거래량 동반 상단 돌파 흐름",
@@ -586,7 +631,7 @@
         },
         preTrade: { event: "주요 어닝 이벤트 없음 (정상)", sector: "반도체 섹터 합산 비중 관리", gap: "14일 ATR: $5.10 · 중심선 P: $183.90" },
         riskNote: { cot: "[CFTC] 나스닥100 기관 수급 양호 · 52주 위치 81%", rule: "손절폭 -4.5% 엄수 · 추격 매수 금지", autoGuide: "TP1 달성 시 절반 익절 후 트레일링 전환" },
-        discovery: { trend: 90, fund: 89, supply: 86, total: 88, fit: "단기 스윙 · 핵심 장투", verdict: "편입 후보", tag: "상승삼각형 돌파" }
+        discovery: { trend: 90, fund: 89, supply: 86, total: 91, fit: "단기 스윙 · 핵심 장투", verdict: "편입 후보", tag: "🚀 골든크로스 돌파 · 🏔️ 52주 신고가 근접 · 💪 RS 주도주", signals: ["GC", "HIGH52", "RS"] }
       },
       MSFT: {
         ticker: "MSFT", name: "마이크로소프트", market: "US", currency: "USD",
@@ -600,7 +645,7 @@
         pivot: { r2: 439.50, r1: 436.00, p: 433.10, s1: 429.60, s2: 426.10 },
         atr: 6.40,
         supply: { rvol: 1.05, buyPressure: 56.2, signal: "매수 우위(매집)", naver: null },
-        fundamental: { sector: "🇺🇸 클라우드 · 엔터프라이즈 AI", shortFloat: "RVOL 1.05x · 매수 56.2%", opinion: "Strong Buy · 목표 $495" },
+        fundamental: { sector: "다우30 · S&P500 · 나스닥100", epsGrowth: "EPS +11% · 매출 +16%", cashFlow: "FCF +$74.1B · 부채비율 0.24", shortFloat: "RVOL 1.05x · 매수 56.2%", opinion: "Strong Buy · 목표 $495" },
         newsSummary: [
           "Azure 클라우드 AI 워크로드 성장세 지속 및 코파일럿 기업 도입 확대",
           "피벗 P($433.10) 하단 눌림 구간에서 20WMA 지지 테스트 중",
@@ -614,25 +659,25 @@
         },
         preTrade: { event: "배당락/실적 일정 양호", sector: "빅테크 소프트웨어 분산", gap: "14일 ATR: $6.40 · 중심선 P: $433.10" },
         riskNote: { cot: "[CFTC] S&P500 상업거래자 안정적 수급", rule: "20WMA 이탈 시 단기 스윙 비중 축소", autoGuide: "장투 목표가 +20% / +45% 분할 대응" },
-        discovery: { trend: 84, fund: 93, supply: 80, total: 86, fit: "핵심 장투", verdict: "편입 후보", tag: "컵앤핸들 눌림목" }
+        discovery: { trend: 84, fund: 93, supply: 80, total: 88, fit: "핵심 장투", verdict: "편입 후보", tag: "🎯 피벗 눌림목 안착 (S2~P) · 🗜️ VCP 스퀴즈", signals: ["PULLBACK", "VCP"] }
       },
       PLTR: {
         ticker: "PLTR", name: "팔란티어", market: "US", currency: "USD",
         price: 64.20, chgPct: 3.65, fxRate: 1353, dataSource: "내장 프리셋 (실시간 API 연동)",
         verdicts: {
-          swing: { yeonu: "통과", jangung: "통과", inbeom: "진입 적합" },
-          long: { yeonu: "통과", jangung: "통과", inbeom: "분할 대기" }
+          swing: { yeonu: "통과", jangung: "주의", inbeom: "분할 대기" },
+          long: { yeonu: "통과", jangung: "통과", inbeom: "진입 적합" }
         },
         stoch: { short: { k: 82.0, d: 71.5 }, mid: { k: 76.4, d: 68.0 }, long: { k: 73.1, d: 65.2 } },
         wma: { wma10: 61.50, wma20: 58.90, wma50: 52.40, wma150: 41.80, wma200: 37.50 },
         pivot: { r2: 67.80, r1: 66.00, p: 63.50, s1: 61.70, s2: 59.20 },
         atr: 2.85,
         supply: { rvol: 1.62, buyPressure: 67.4, signal: "강한 돌파 수급 유입", naver: null },
-        fundamental: { sector: "🇺🇸 국방·기업 AI 플랫폼(AIP)", shortFloat: "RVOL 1.62x · 매수 67.4%", opinion: "Buy · 모멘텀 상위" },
+        fundamental: { sector: "S&P500 · 나스닥100 · 국방AI", epsGrowth: "EPS +81% · 매출 +30%", cashFlow: "FCF +$980M · 무차입 경영", shortFloat: "RVOL 1.62x · 매수 67.4%", opinion: "Buy · 모멘텀 상위" },
         newsSummary: [
           "미국 국방부 및 민간 AIP 상업 계약 급증으로 영업레버리지 확대",
           "QQQ 대비 20일 상대강도(RS) +14.2% 최상위 모멘텀",
-          "변동성(ATR $2.85)이 크므로 분할 진입 및 트레일링 스탑 필수"
+          "20WMA 대비 단기 이격 +9.0% 과열 구간이므로 눌림목 분할 대기 권장"
         ],
         pattern: {
           label: "불 플래그(Bull Flag) 상승 지속형",
@@ -642,7 +687,91 @@
         },
         preTrade: { event: "단기 과열 변동성 주의", sector: "AI 소프트웨어 섹터", gap: "14일 ATR: $2.85 · 중심선 P: $63.50" },
         riskNote: { cot: "기관 지수 편입 수급 유입 지속", rule: "10WMA 종가 이탈 시 스윙 익절/손절", autoGuide: "고점 대비 -2.5% 트레일링 스탑 권장" },
-        discovery: { trend: 95, fund: 84, supply: 92, total: 90, fit: "단기 스윙", verdict: "편입 후보", tag: "불 플래그 돌파" }
+        discovery: { trend: 95, fund: 84, supply: 92, total: 93, fit: "단기 스윙", verdict: "편입 후보", tag: "🔥 거래량 폭발 (1.62x) · 🏔️ 52주 신고가 근접 · 💪 RS 주도주", signals: ["VOL", "HIGH52", "RS"] }
+      },
+      JPM: {
+        ticker: "JPM", name: "JP모건", market: "US", currency: "USD",
+        price: 242.80, chgPct: 1.15, fxRate: 1353, dataSource: "내장 프리셋 (실시간 API 연동)",
+        verdicts: {
+          swing: { yeonu: "통과", jangung: "통과", inbeom: "진입 적합" },
+          long: { yeonu: "통과", jangung: "통과", inbeom: "진입 적합" }
+        },
+        stoch: { short: { k: 68.5, d: 64.0 }, mid: { k: 66.0, d: 62.5 }, long: { k: 71.2, d: 66.8 } },
+        wma: { wma10: 239.40, wma20: 236.20, wma50: 227.50, wma150: 214.00, wma200: 206.80 },
+        pivot: { r2: 248.00, r1: 245.40, p: 241.90, s1: 239.30, s2: 235.80 },
+        atr: 3.90,
+        supply: { rvol: 1.25, buyPressure: 59.4, signal: "매수 우위(매집)", naver: null },
+        fundamental: { sector: "다우30 · S&P500 · NYSE 대형금융", epsGrowth: "EPS +18% · ROE 17%", cashFlow: "배당 + 자사주 매입 확대", shortFloat: "RVOL 1.25x · 매수 59.4%", opinion: "Strong Buy · 목표 $265" },
+        newsSummary: [
+          "견조한 순이자마진(NIM)과 투자은행(IB) 수수료 회복으로 실적 호조",
+          "20WMA 대비 +2.8% 적정 안착권에서 안정적 우상향 추세 지속",
+          "중심선 P($241.90) 상단에서 분할 진입 유리"
+        ],
+        pattern: {
+          label: "다우30 대형주 계단식 우상향",
+          vcp: "10WMA(239.40) > 20WMA(236.20) > 50WMA(227.50)",
+          candle: "현재가 $242.80 (+1.15%) · 안정적 정배열",
+          level: "지지 S1($239.30) · 중심 P($241.90) · 저항 R1($245.40)"
+        },
+        preTrade: { event: "주요 어닝 일정 정상", sector: "미국 대형 금융 섹터", gap: "14일 ATR: $3.90 · 중심선 P: $241.90" },
+        riskNote: { cot: "기관 대형 금융주 비중 유지", rule: "20WMA 이탈 시 비중 축소", autoGuide: "분할 익절 후 트레일링 추적" },
+        discovery: { trend: 87, fund: 90, supply: 82, total: 89, fit: "핵심 장투", verdict: "편입 후보", tag: "🚀 골든크로스 돌파 · 🏔️ 52주 신고가 근접", signals: ["GC", "HIGH52"] }
+      },
+      VRT: {
+        ticker: "VRT", name: "버티브 홀딩스", market: "US", currency: "USD",
+        price: 118.40, chgPct: 2.95, fxRate: 1353, dataSource: "내장 프리셋 (실시간 API 연동)",
+        verdicts: {
+          swing: { yeonu: "통과", jangung: "통과", inbeom: "진입 적합" },
+          long: { yeonu: "통과", jangung: "통과", inbeom: "진입 적합" }
+        },
+        stoch: { short: { k: 74.2, d: 67.8 }, mid: { k: 70.1, d: 64.5 }, long: { k: 68.4, d: 62.0 } },
+        wma: { wma10: 115.80, wma20: 113.50, wma50: 105.20, wma150: 94.00, wma200: 88.50 },
+        pivot: { r2: 123.50, r1: 120.90, p: 117.60, s1: 115.00, s2: 111.70 },
+        atr: 4.15,
+        supply: { rvol: 1.56, buyPressure: 64.8, signal: "강한 돌파 수급 유입", naver: null },
+        fundamental: { sector: "NYSE · AI 데이터센터 전력·냉각", epsGrowth: "EPS +62% · 매출 +24%", cashFlow: "FCF +$1.1B · 수주잔고 사상최대", shortFloat: "RVOL 1.56x · 매수 64.8%", opinion: "Strong Buy · 목표 $142" },
+        newsSummary: [
+          "AI 데이터센터 액체냉각(Liquid Cooling) 및 전력 인프라 수주 급증",
+          "거래량 평소 대비 1.56배 급증하며 박스권 상단 돌파",
+          "20WMA 대비 +4.3% 적정 안착권 · 스탑지정가 돌파 매매 유효"
+        ],
+        pattern: {
+          label: "거래량 동반 저항선 돌파",
+          vcp: "10WMA(115.80) > 20WMA(113.50) > 50WMA(105.20)",
+          candle: "현재가 $118.40 (+2.95%) · 거래량 폭발 돌파",
+          level: "지지 S1($115.00) · 중심 P($117.60) · 저항 R1($120.90)"
+        },
+        preTrade: { event: "주요 어닝 일정 정상", sector: "AI 전력·인프라 섹터", gap: "14일 ATR: $4.15 · 중심선 P: $117.60" },
+        riskNote: { cot: "기관 AI 인프라 수급 유입", rule: "S1($115.00) 이탈 시 손절", autoGuide: "1차 익절 후 트레일링 추적" },
+        discovery: { trend: 92, fund: 89, supply: 90, total: 93, fit: "단기 스윙 · 핵심 장투", verdict: "편입 후보", tag: "🔥 거래량 폭발 (1.56x) · 🏔️ 52주 신고가 근접 · 💪 RS 주도주", signals: ["VOL", "HIGH52", "RS"] }
+      },
+      RKLB: {
+        ticker: "RKLB", name: "로켓랩", market: "US", currency: "USD",
+        price: 23.60, chgPct: 2.15, fxRate: 1353, dataSource: "내장 프리셋 (실시간 API 연동)",
+        verdicts: {
+          swing: { yeonu: "통과", jangung: "통과", inbeom: "진입 적합" },
+          long: { yeonu: "통과", jangung: "통과", inbeom: "진입 적합" }
+        },
+        stoch: { short: { k: 66.4, d: 63.9 }, mid: { k: 64.0, d: 61.8 }, long: { k: 67.5, d: 63.0 } },
+        wma: { wma10: 22.85, wma20: 22.95, wma50: 19.40, wma150: 14.20, wma200: 12.10 },
+        pivot: { r2: 25.10, r1: 24.30, p: 23.40, s1: 22.60, s2: 21.70 },
+        atr: 1.25,
+        supply: { rvol: 1.42, buyPressure: 61.2, signal: "매수 우위(매집)", naver: null },
+        fundamental: { sector: "나스닥 중형성장 · 우주항공·발사체", epsGrowth: "매출 +55% · 수주잔고 $1.05B", cashFlow: "현금유동성 $500M+ 확보", shortFloat: "RVOL 1.42x · 매수 61.2%", opinion: "Buy · 우주항공 대장주" },
+        newsSummary: [
+          "일렉트론 발사 성공률 확대 및 중형 로켓 뉴트론(Neutron) 개발 순항",
+          "10WMA와 20WMA 간격 0.4% 이내 수렴 — 골든크로스 재돌파 직전 구간",
+          "중심선 P($23.40) 안착 시 소액 분할 접근 유효"
+        ],
+        pattern: {
+          label: "10·20WMA 골든크로스 직전 수렴",
+          vcp: "10WMA(22.85) ≈ 20WMA(22.95) · 0.4% 초밀집 수렴",
+          candle: "현재가 $23.60 (+2.15%) · 수렴 상단 돌파 시도",
+          level: "지지 S1($22.60) · 중심 P($23.40) · 저항 R1($24.30)"
+        },
+        preTrade: { event: "중형 성장주 변동성 관리", sector: "우주항공 섹터", gap: "14일 ATR: $1.25 · 중심선 P: $23.40" },
+        riskNote: { cot: "기관 우주항공 테마 수급 유입", rule: "S1($22.60) 이탈 시 즉시 손절", autoGuide: "트레일링 스탑으로 추세 추적" },
+        discovery: { trend: 88, fund: 83, supply: 86, total: 89, fit: "단기 스윙", verdict: "편입 후보", tag: "✨ 골든크로스 직전 · 🗜️ VCP 스퀴즈", signals: ["GC", "VCP"] }
       },
       QLD: {
         ticker: "QLD", name: "ProShares 나스닥100 2배", market: "US", currency: "USD",
@@ -670,7 +799,7 @@
         },
         preTrade: { event: "FOMC·CPI 발표 전 비중 조절", sector: "지수 레버리지 ETF", gap: "14일 ATR: $2.65 · 중심선 P: $107.80" },
         riskNote: { cot: "[CFTC] 나스닥100 상업거래자 포지션 양호", rule: "레버리지 ETF는 손절가(-4.5%) 필수 설정", autoGuide: "트레일링 스탑으로 추세 수익 극대화" },
-        discovery: { trend: 89, fund: 85, supply: 84, total: 86, fit: "단기 스윙 · 핵심 장투", verdict: "편입 후보", tag: "나스닥 2x 정배열" }
+        discovery: { trend: 89, fund: 85, supply: 84, total: 88, fit: "단기 스윙 · 핵심 장투", verdict: "편입 후보", tag: "🚀 골든크로스 돌파 · 🏔️ 52주 신고가 근접", signals: ["GC", "HIGH52"] }
       },
       SOXX: {
         ticker: "SOXX", name: "iShares 반도체 ETF", market: "US", currency: "USD",
@@ -698,7 +827,7 @@
         },
         preTrade: { event: "주요 반도체 실적 시즌 체크", sector: "반도체 섹터 ETF", gap: "14일 ATR: $4.90 · 중심선 P: $233.50" },
         riskNote: { cot: "기관 반도체 섹터 순유입 유지", rule: "50WMA 이탈 시 비중 축소", autoGuide: "분할 익절 후 트레일링 추적" },
-        discovery: { trend: 86, fund: 87, supply: 82, total: 85, fit: "핵심 장투", verdict: "편입 후보", tag: "반도체 섹터 정배열" }
+        discovery: { trend: 86, fund: 87, supply: 82, total: 87, fit: "핵심 장투", verdict: "편입 후보", tag: "🚀 골든크로스 돌파 · 💪 RS 주도주", signals: ["GC", "RS"] }
       },
       "005930": {
         ticker: "005930", name: "삼성전자", market: "KR", currency: "KRW",
@@ -712,7 +841,7 @@
         pivot: { r2: 63400, r1: 62600, p: 61900, s1: 61100, s2: 60300 },
         atr: 1350,
         supply: { rvol: 1.28, buyPressure: 58.4, signal: "매수 우위(매집)", naver: { foreignNet: "+1,420,000주", instNet: "+680,000주" } },
-        fundamental: { sector: "🇰🇷 종합 반도체 · 파운드리", shortFloat: "RVOL 1.28x · 매수 58.4%", opinion: "매수 우위 · 밸류 저평가" },
+        fundamental: { sector: "코스피 · 종합 반도체 · 파운드리", epsGrowth: "분기 영업이익 · EPS 회복세", cashFlow: "영업현금흐름 흑자 · 무차입급 재무", shortFloat: "RVOL 1.28x · 매수 58.4%", opinion: "매수 우위 · 밸류 저평가" },
         newsSummary: [
           "외국인·기관 동반 순매수 유입 및 HBM·차세대 메모리 수율 개선 기대",
           "피벗 중심선 P(61,900원) 부근 눌림목 구간에서 10·20WMA 지지 확인",
@@ -726,7 +855,7 @@
         },
         preTrade: { event: "잠정실적 발표 일정 확인", sector: "국내 대형 반도체", gap: "14일 ATR: 1,350원 · 중심선 P: 61,900원" },
         riskNote: { cot: "외국인 현·선물 동반 순매수 전환 여부 주시", rule: "60,000원 라운드피겨 이탈 시 손절", autoGuide: "1차 익절 +7.5% / 잔여 트레일링" },
-        discovery: { trend: 82, fund: 86, supply: 84, total: 84, fit: "핵심 장투", verdict: "편입 후보", tag: "외국인·기관 동반 매수" }
+        discovery: { trend: 82, fund: 86, supply: 84, total: 86, fit: "핵심 장투", verdict: "편입 후보", tag: "🎯 피벗 눌림목 안착 (S2~P) · 🗜️ VCP 스퀴즈", signals: ["PULLBACK", "VCP"] }
       },
       "000660": {
         ticker: "000660", name: "SK하이닉스", market: "KR", currency: "KRW",
@@ -740,7 +869,7 @@
         pivot: { r2: 212000, r1: 208200, p: 203500, s1: 199700, s2: 195000 },
         atr: 5800,
         supply: { rvol: 1.54, buyPressure: 65.2, signal: "강한 돌파 수급 유입", naver: { foreignNet: "+890,000주", instNet: "+410,000주" } },
-        fundamental: { sector: "🇰🇷 AI HBM 메모리 선도주", shortFloat: "RVOL 1.54x · 매수 65.2%", opinion: "Strong Buy · HBM 독주" },
+        fundamental: { sector: "코스피 · AI HBM 메모리 선도주", epsGrowth: "영업이익 흑자전환 · HBM 독주", cashFlow: "영업현금흐름 대폭 개선", shortFloat: "RVOL 1.54x · 매수 65.2%", opinion: "Strong Buy · HBM 독주" },
         newsSummary: [
           "HBM3E 12단 공급 확대 및 차세대 HBM4 로드맵 선도",
           "KOSPI200 대비 20일 상대강도(RS) +9.4% · 외국인 강한 순매수",
@@ -754,7 +883,91 @@
         },
         preTrade: { event: "환율 및 미국 반도체 지수 연동 체크", sector: "국내 HBM 반도체", gap: "14일 ATR: 5,800원 · 중심선 P: 203,500원" },
         riskNote: { cot: "외국인·기관 쌍끌이 매수세 유입", rule: "20WMA(195,200원) 이탈 시 손절", autoGuide: "40% 1차 익절 후 트레일링 스탑" },
-        discovery: { trend: 93, fund: 90, supply: 91, total: 91, fit: "단기 스윙 · 핵심 장투", verdict: "편입 후보", tag: "HBM 대장주 · 쌍끌이" }
+        discovery: { trend: 93, fund: 90, supply: 91, total: 94, fit: "단기 스윙 · 핵심 장투", verdict: "편입 후보", tag: "🔥 거래량 폭발 (1.54x) · 🏔️ 52주 신고가 근접 · 💪 RS 주도주", signals: ["VOL", "HIGH52", "RS"] }
+      },
+      "005380": {
+        ticker: "005380", name: "현대차", market: "KR", currency: "KRW",
+        price: 218500, chgPct: 1.63, fxRate: 1353, dataSource: "내장 프리셋 (네이버 증권 연동)",
+        verdicts: {
+          swing: { yeonu: "통과", jangung: "통과", inbeom: "진입 적합" },
+          long: { yeonu: "통과", jangung: "통과", inbeom: "진입 적합" }
+        },
+        stoch: { short: { k: 65.2, d: 62.8 }, mid: { k: 63.0, d: 60.5 }, long: { k: 66.1, d: 62.0 } },
+        wma: { wma10: 214500, wma20: 214800, wma50: 209000, wma150: 201500, wma200: 196000 },
+        pivot: { r2: 224000, r1: 221200, p: 217800, s1: 215000, s2: 211500 },
+        atr: 4500,
+        supply: { rvol: 1.34, buyPressure: 60.1, signal: "매수 우위(매집)", naver: { foreignNet: "+310,000주", instNet: "+190,000주" } },
+        fundamental: { sector: "코스피 · 완성차 · 하이브리드·로보틱스", epsGrowth: "사상 최대 영업이익 · 배당수익률 5%+", cashFlow: "잉여현금흐름 우수 · 자사주 소각", shortFloat: "RVOL 1.34x · 매수 60.1%", opinion: "Strong Buy · 밸류업 대표주" },
+        newsSummary: [
+          "북미 하이브리드 판매 호조 및 주주환원(자사주 매입·소각) 정책 모멘텀",
+          "10WMA(214,500)와 20WMA(214,800) 초밀집 골든크로스 직전 수렴 구간",
+          "중심선 P(217,800원) 상단 안착 시 스윙·장투 병행 유효"
+        ],
+        pattern: {
+          label: "10·20WMA 골든크로스 직전 수렴",
+          vcp: "10WMA(214,500) ≈ 20WMA(214,800) · 골든크로스 임박",
+          candle: "현재가 218,500원 (+1.63%) · 외국인 수급 유입",
+          level: "지지 S1(215,000) · 중심 P(217,800) · 저항 R1(221,200)"
+        },
+        preTrade: { event: "환율 및 북미 판매실적 체크", sector: "국내 대형 자동차", gap: "14일 ATR: 4,500원 · 중심선 P: 217,800원" },
+        riskNote: { cot: "외국인 현물 순매수 유입", rule: "S1(215,000원) 이탈 시 손절", autoGuide: "1차 익절 후 트레일링 추적" },
+        discovery: { trend: 86, fund: 91, supply: 84, total: 90, fit: "단기 스윙 · 핵심 장투", verdict: "편입 후보", tag: "✨ 골든크로스 직전 · 🗜️ VCP 스퀴즈", signals: ["GC", "VCP"] }
+      },
+      "196170": {
+        ticker: "196170", name: "알테오젠", market: "KR", currency: "KRW",
+        price: 342000, chgPct: 3.15, fxRate: 1353, dataSource: "내장 프리셋 (네이버 증권 연동)",
+        verdicts: {
+          swing: { yeonu: "통과", jangung: "통과", inbeom: "진입 적합" },
+          long: { yeonu: "통과", jangung: "통과", inbeom: "진입 적합" }
+        },
+        stoch: { short: { k: 76.0, d: 68.2 }, mid: { k: 72.5, d: 65.0 }, long: { k: 74.0, d: 66.5 } },
+        wma: { wma10: 334000, wma20: 327500, wma50: 305000, wma150: 268000, wma200: 245000 },
+        pivot: { r2: 356000, r1: 349000, p: 339500, s1: 332500, s2: 323000 },
+        atr: 12500,
+        supply: { rvol: 1.58, buyPressure: 64.9, signal: "강한 돌파 수급 유입", naver: { foreignNet: "+185,000주", instNet: "+92,000주" } },
+        fundamental: { sector: "코스닥 · 바이오 플랫폼 대장주", epsGrowth: "기술이전 마일스톤 · 영업이익 급증", cashFlow: "현금성자산 풍부 · 무차입 구조", shortFloat: "RVOL 1.58x · 매수 64.9%", opinion: "Strong Buy · 코스닥 시총 상위" },
+        newsSummary: [
+          "피하주사(SC) 제형 변경 플랫폼 글로벌 빅파마 로열티 유입 본격화",
+          "거래량 평소 1.58배 급증 돌파 및 20WMA 대비 +4.4% 적정 안착권",
+          "코스닥 대장주 수급 집중 구간 · 분할 접근 유리"
+        ],
+        pattern: {
+          label: "거래량 폭발 · 코스닥 대장주 돌파",
+          vcp: "10WMA(334,000) > 20WMA(327,500) > 50WMA(305,000)",
+          candle: "현재가 342,000원 (+3.15%) · 거래량 1.58배 급증",
+          level: "지지 S1(332,500) · 중심 P(339,500) · 저항 R1(349,000)"
+        },
+        preTrade: { event: "바이오 학회·기술이전 공시 체크", sector: "코스닥 바이오", gap: "14일 ATR: 12,500원 · 중심선 P: 339,500원" },
+        riskNote: { cot: "외국인·기관 코스닥 대장주 매수세", rule: "S1(332,500원) 이탈 시 기계적 손절", autoGuide: "트레일링 스탑으로 수익 극대화" },
+        discovery: { trend: 92, fund: 89, supply: 90, total: 93, fit: "단기 스윙 · 핵심 장투", verdict: "편입 후보", tag: "🔥 거래량 폭발 (1.58x) · 🏔️ 52주 신고가 근접 · 💪 RS 주도주", signals: ["VOL", "HIGH52", "RS"] }
+      },
+      "247540": {
+        ticker: "247540", name: "에코프로비엠", market: "KR", currency: "KRW",
+        price: 148500, chgPct: 1.92, fxRate: 1353, dataSource: "내장 프리셋 (네이버 증권 연동)",
+        verdicts: {
+          swing: { yeonu: "통과", jangung: "통과", inbeom: "진입 적합" },
+          long: { yeonu: "통과", jangung: "주의", inbeom: "분할 대기" }
+        },
+        stoch: { short: { k: 68.0, d: 64.5 }, mid: { k: 62.4, d: 58.0 }, long: { k: 54.0, d: 51.2 } },
+        wma: { wma10: 145200, wma20: 145600, wma50: 143000, wma150: 149000, wma200: 154000 },
+        pivot: { r2: 154500, r1: 151500, p: 147500, s1: 144500, s2: 140500 },
+        atr: 4800,
+        supply: { rvol: 1.46, buyPressure: 61.5, signal: "매수 우위(매집)", naver: { foreignNet: "+240,000주", instNet: "+110,000주" } },
+        fundamental: { sector: "코스닥 · 2차전지 하이니켈 양극재", epsGrowth: "바닥 통과 · 분기 수익성 개선", cashFlow: "북미·유럽 합작법인 설비 가동", shortFloat: "RVOL 1.46x · 매수 61.5%", opinion: "단기 반등 스윙 적합" },
+        newsSummary: [
+          "양극재 출하량 점진적 회복 및 코스닥 2차전지 수급 순환매 유입",
+          "10WMA(145,200)와 20WMA(145,600) 골든크로스 직전 수렴 돌파 구간",
+          "단기 스윙 관점으로 중심선 P(147,500원) 지지 확인 후 접근 유효"
+        ],
+        pattern: {
+          label: "10·20WMA 골든크로스 직전 바닥 탈출",
+          vcp: "10WMA(145,200) ≈ 20WMA(145,600) > 50WMA(143,000)",
+          candle: "현재가 148,500원 (+1.92%) · 거래량 1.46배 증가",
+          level: "지지 S1(144,500) · 중심 P(147,500) · 저항 R1(151,500)"
+        },
+        preTrade: { event: "리튬 가격·미국 EV 정책 체크", sector: "코스닥 2차전지", gap: "14일 ATR: 4,800원 · 중심선 P: 147,500원" },
+        riskNote: { cot: "공매도·외국인 수급 변화 주시", rule: "S1(144,500원) 이탈 시 즉시 손절", autoGuide: "1차 익절 +7.5% 분할 청산" },
+        discovery: { trend: 84, fund: 80, supply: 86, total: 86, fit: "단기 스윙", verdict: "편입 후보", tag: "✨ 골든크로스 직전 · 🗜️ VCP 스퀴즈", signals: ["GC", "VCP"] }
       }
     };
 
@@ -771,6 +984,7 @@
       filterMarket: "ALL",
       filterFit: "ALL",
       filterVerdict: "편입 후보",
+      filterSignal: "ALL",
       filterQuery: ""
     };
 
@@ -1039,34 +1253,35 @@
       deskR: { x: 80, y: 84, line: "지표 점검" },
       coffee: { x: 14, y: 42, line: "☕ 한잔!" },
       files: { x: 86, y: 42, line: "📄 서류!" },
-      board: { x: 50, y: 31, line: "보드 체크" }
+      board: { x: 50, y: 31, line: "보드 체크" },
+      wc: { x: 12, y: 86, line: "아 똥마려..." }
     };
 
     const BOOTH_CONFIG = [
       {
-        id: "b1", role: "scouter", code: "BOOTH 01", title: "① 연우 팀장 · 펀더멘털", verdictKey: "yeonu",
+        id: "b1", role: "scouter", code: "BOOTH 01", shortTitle: "① 연우", title: "① 연우 팀장 · 펀더멘털", verdictKey: "yeonu",
         accent: "border-blue-500/40",
         members: [
-          { id: "yeonu", name: "연우", isLead: true, meet: { x: 50, y: 44 }, huddle: "실적·뉴스 요약!", spots: ["deskL", "coffee", "board", "files"], lines: ["뉴스 요약", "☕ 한잔!", "공매도 체크", "📄 서류!"] },
+          { id: "yeonu", name: "연우", isLead: true, meet: { x: 50, y: 44 }, huddle: "실적·뉴스 요약!", spots: ["deskL", "coffee", "board", "files"], lines: ["뉴스 요약", "졸려~~", "공매도 체크", "☕ 한잔!"] },
           { id: "finnhub", name: "뉴스 봇", isLead: false, meet: { x: 29, y: 66 }, huddle: "헤드라인!", spots: ["files", "deskR", "board"], lines: ["📄 리포트", "속보 수집", "보드 체크"] },
           { id: "asset2", name: "자산제곱", isLead: false, meet: { x: 71, y: 66 }, huddle: "원칙 대조!", spots: ["deskR", "coffee", "files"], lines: ["원칙 체크", "☕ 휴식", "📄 정리"] }
         ]
       },
       {
-        id: "b2", role: "sniper", code: "BOOTH 02", title: "② 장웅 팀장 · 차트/패턴", verdictKey: "jangung",
+        id: "b2", role: "sniper", code: "BOOTH 02", shortTitle: "② 장웅", title: "② 장웅 팀장 · 차트/패턴", verdictKey: "jangung",
         accent: "border-amber-500/40",
         members: [
-          { id: "jangung", name: "장웅", isLead: true, meet: { x: 50, y: 44 }, huddle: "추세·수급 회의!", spots: ["deskL", "board", "coffee"], lines: ["WMA 점검", "보드 체크", "☕ 한잔!"] },
+          { id: "jangung", name: "장웅", isLead: true, meet: { x: 50, y: 44 }, huddle: "추세·수급 회의!", spots: ["deskL", "board", "wc", "coffee"], lines: ["WMA 점검", "보드 체크", "아 똥마려...", "☕ 한잔!"] },
           { id: "pattern", name: "패턴 분석", isLead: false, meet: { x: 24, y: 65 }, huddle: "패턴 확인!", spots: ["board", "deskL", "files"], lines: ["VCP 축소", "캔들 체크", "📄 저장"] },
           { id: "supply", name: "수급 봇", isLead: false, meet: { x: 76, y: 65 }, huddle: "거래량 체크", spots: ["deskR", "coffee", "board"], lines: ["RVOL 확인", "☕ 한잔!", "수급 체크"] },
           { id: "miner", name: "미너비니", isLead: false, meet: { x: 50, y: 84 }, huddle: "원칙 검증", spots: ["files", "board", "deskR"], lines: ["📄 SEPA", "20WMA!", "원칙 체크"] }
         ]
       },
       {
-        id: "b3", role: "riskManager", code: "BOOTH 03", title: "③ 인범 팀장 · 리스크/집행", verdictKey: "inbeom",
+        id: "b3", role: "riskManager", code: "BOOTH 03", shortTitle: "③ 인범", title: "③ 인범 팀장 · 리스크/집행", verdictKey: "inbeom",
         accent: "border-emerald-500/40",
         members: [
-          { id: "inbeom", name: "인범", isLead: true, meet: { x: 50, y: 44 }, huddle: "진입 조건 확인!", spots: ["deskL", "coffee", "files", "board"], lines: ["손익비 계산", "☕ 한잔!", "📄 규칙", "ATR 체크"] },
+          { id: "inbeom", name: "인범", isLead: true, meet: { x: 50, y: 44 }, huddle: "진입 조건 확인!", spots: ["deskL", "coffee", "files", "board"], lines: ["손익비 계산", "계좌방어 소화기!", "담요가 필요해~~", "ATR 체크"] },
           { id: "cotbot", name: "COT 봇", isLead: false, meet: { x: 30, y: 70 }, huddle: "수급 확인", spots: ["board", "deskL", "coffee"], lines: ["기관 포지션", "보드 체크", "☕ 대기"] },
           { id: "auto", name: "자동주문봇", isLead: false, meet: { x: 70, y: 70 }, huddle: "스탑 세팅", spots: ["deskR", "files", "coffee"], lines: ["스탑 대기", "📄 감시", "☕ 대기"] }
         ]
@@ -1085,18 +1300,18 @@
           npcPos[m.id] = { x: pt.x, y: pt.y, idx: i % m.spots.length };
 
           return `
-            <div id="npc-wrap-${m.id}" class="npc-node" style="left:${pt.x}%; top:${pt.y}%; transition: left 2.8s ease-in-out, top 2.8s ease-in-out; z-index:${Math.max(1, Math.round(pt.y / 10))};">
+            <div id="npc-wrap-${m.id}" class="npc-node scale-[0.72] sm:scale-100 origin-bottom" style="left:${pt.x}%; top:${pt.y}%; transition: left 2.8s ease-in-out, top 2.8s ease-in-out; z-index:${Math.max(1, Math.round(pt.y / 10))};">
               <div class="flex flex-col items-center relative">
                 <span
                   id="npc-bubble-${m.id}"
-                  class="absolute -top-5 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded bg-white/95 border border-slate-300 shadow-sm text-[9px] font-bold text-slate-800 whitespace-nowrap"
+                  class="hidden sm:inline-block absolute -top-5 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded bg-white/95 border border-slate-300 shadow-sm text-[9px] font-bold text-slate-800 whitespace-nowrap"
                 >
                   ${m.lines[0]}
                 </span>
                 <div id="npc-flip-${m.id}" class="npc-flip">
                   ${getPixelSVG(b.role, m.isLead)}
                 </div>
-                <span class="px-1 rounded bg-white/90 border border-slate-200 text-[9px] ${m.isLead ? "font-black text-slate-900" : "font-bold text-slate-600"} whitespace-nowrap mt-0.5">
+                <span class="px-1 rounded bg-white/90 border border-slate-200 text-[8px] sm:text-[9px] ${m.isLead ? "font-black text-slate-900" : "font-bold text-slate-600"} whitespace-nowrap mt-0.5">
                   ${m.name}
                 </span>
               </div>
@@ -1105,46 +1320,262 @@
         }).join("");
 
         return `
-          <div class="relative h-56 rounded-xl border-2 border-slate-300 pixel-dark-grid glass-sheen overflow-hidden shadow-inner">
-            <div class="flex items-center justify-between gap-1 px-3 pt-2 relative z-10">
+          <div class="relative h-44 sm:h-56 rounded-xl border-2 border-slate-300 pixel-dark-grid glass-sheen overflow-hidden shadow-inner">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 px-1.5 sm:px-3 pt-1.5 sm:pt-2 relative z-10">
               <div>
-                <div class="text-[10px] font-mono font-bold text-slate-400 leading-none">${b.code}</div>
-                <div class="text-xs font-black text-slate-900 mt-0.5">${b.title}</div>
+                <div class="hidden sm:block text-[10px] font-mono font-bold text-slate-400 leading-none">${b.code}</div>
+                <div class="text-[11px] sm:text-xs font-black text-slate-900 sm:mt-0.5 truncate">
+                  <span class="sm:hidden">${b.shortTitle}</span>
+                  <span class="hidden sm:inline">${b.title}</span>
+                </div>
               </div>
-              <span id="booth-badge-${b.id}" class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border flex items-center gap-1 whitespace-nowrap ${verdictBadgeCls(v)}">
+              <span id="booth-badge-${b.id}" class="self-start sm:self-auto px-1.5 sm:px-2.5 py-0.5 rounded-full text-[9px] sm:text-[11px] font-extrabold border inline-flex items-center gap-1 whitespace-nowrap ${verdictBadgeCls(v)}">
                 <span class="w-1.5 h-1.5 rounded-full ${verdictDotCls(v)}"></span>
                 ${v}
               </span>
             </div>
 
-            <div class="absolute top-10 left-1/2 -translate-x-1/2 w-14 h-5 bg-white border border-slate-400 rounded-[2px] shadow-sm flex items-end justify-around px-1.5 pb-0.5">
+            <div class="hidden sm:flex absolute top-10 left-1/2 -translate-x-1/2 w-14 h-5 bg-white border border-slate-400 rounded-[2px] shadow-sm items-end justify-around px-1.5 pb-0.5">
               <span class="w-1.5 h-2 bg-blue-500"></span>
               <span class="w-1.5 h-3 bg-emerald-500"></span>
               <span class="w-1.5 h-2.5 bg-amber-500"></span>
             </div>
 
-            <div class="absolute top-[36%] left-3 flex flex-col items-center">
+            <div class="hidden sm:flex absolute top-[36%] left-3 flex-col items-center">
               <span class="text-sm leading-none" title="커피머신">☕</span>
               <span class="w-6 h-2.5 bg-stone-300 border border-stone-400 rounded-[1px]"></span>
             </div>
 
-            <div class="absolute top-[36%] right-3 flex flex-col items-center">
+            <div class="hidden sm:flex absolute top-[36%] right-3 flex-col items-center">
               <span class="text-sm leading-none" title="서류함">📄</span>
               <span class="w-6 h-2.5 bg-slate-200 border border-slate-400 rounded-[1px]"></span>
             </div>
 
-            <div class="absolute left-1/2 top-[56%] -translate-x-1/2 -translate-y-1/2 w-28 h-10 rounded-lg bg-amber-200/80 border-2 border-amber-800/40 shadow-sm flex items-center justify-around px-2.5">
-              <span class="w-5 h-3.5 bg-slate-800 border border-slate-900 rounded-[1px]"></span>
-              <span class="w-2.5 h-2.5 rounded-full bg-white border border-amber-900/40"></span>
-              <span class="w-4 h-4 bg-white border border-slate-300 rounded-[1px]"></span>
+            <div class="absolute left-1/2 top-[58%] sm:top-[56%] -translate-x-1/2 -translate-y-1/2 w-16 sm:w-32 h-7 sm:h-11 rounded-lg bg-amber-200/85 border-2 border-amber-800/40 shadow-sm flex items-center justify-around px-1 sm:px-2 z-[6]">
+              ${b.id === "b1" ? `
+                <!-- 커피 머그잔 1 (책상 왼쪽) -->
+                <svg viewBox="0 0 12 14" class="w-3 h-3.5 sm:w-3.5 sm:h-4 -mt-2 overflow-visible" shape-rendering="crispEdges" title="식어가는 커피 1">
+                  <rect x="3" y="1" width="1" height="2" fill="#94A3B8" />
+                  <rect x="6" y="0" width="1" height="2" fill="#94A3B8" />
+                  <rect x="2" y="4" width="6" height="8" fill="#FFFFFF" />
+                  <rect x="2" y="4" width="6" height="1" fill="#451A03" />
+                  <rect x="8" y="6" width="2" height="4" fill="#CBD5E1" />
+                  <rect x="2" y="12" width="6" height="1" fill="#64748B" />
+                </svg>
+                <!-- 파란 에너지드링크 -->
+                <svg viewBox="0 0 8 16" class="w-2 h-3.5 sm:w-2.5 sm:h-4.5 -mt-2 overflow-visible" shape-rendering="crispEdges" title="에너지드링크">
+                  <rect x="2" y="2" width="4" height="1" fill="#CBD5E1" />
+                  <rect x="1" y="3" width="6" height="11" fill="#1D4ED8" />
+                  <rect x="3" y="6" width="2" height="2" fill="#FACC15" />
+                  <rect x="2" y="8" width="2" height="2" fill="#FACC15" />
+                  <rect x="1" y="14" width="6" height="1" fill="#94A3B8" />
+                </svg>
+                <!-- 데스크톱 컴퓨터 모니터 -->
+                <svg viewBox="0 0 18 16" class="w-4.5 h-4 sm:w-6 sm:h-5 -mt-2 overflow-visible drop-shadow-sm" shape-rendering="crispEdges" title="데스크톱 모니터">
+                  <rect x="2" y="1" width="14" height="10" fill="#1E293B" />
+                  <rect x="3" y="2" width="12" height="7" fill="#38BDF8" />
+                  <rect x="4" y="5" width="2" height="3" fill="#0284C7" />
+                  <rect x="7" y="3" width="2" height="5" fill="#10B981" />
+                  <rect x="10" y="4" width="2" height="4" fill="#F59E0B" />
+                  <rect x="8" y="11" width="2" height="2" fill="#475569" />
+                  <rect x="6" y="13" width="6" height="1" fill="#334155" />
+                  <rect x="4" y="15" width="10" height="1" fill="#64748B" />
+                </svg>
+                <!-- 노릇노릇 빵 (크루아상) -->
+                <svg viewBox="0 0 14 10" class="w-3.5 h-2.5 sm:w-4.5 sm:h-3 -mt-1.5 overflow-visible" shape-rendering="crispEdges" title="야근용 빵">
+                  <rect x="2" y="3" width="10" height="5" fill="#D97706" />
+                  <rect x="4" y="2" width="6" height="2" fill="#F59E0B" />
+                  <rect x="1" y="5" width="2" height="3" fill="#B45309" />
+                  <rect x="11" y="5" width="2" height="3" fill="#B45309" />
+                  <rect x="5" y="3" width="1" height="4" fill="#92400E" />
+                  <rect x="8" y="3" width="1" height="4" fill="#92400E" />
+                </svg>
+                <!-- 커피 머그잔 2 (책상 오른쪽) -->
+                <svg viewBox="0 0 12 14" class="hidden sm:block w-3.5 h-4 -mt-2 overflow-visible" shape-rendering="crispEdges" title="식어가는 커피 2">
+                  <rect x="4" y="1" width="1" height="2" fill="#94A3B8" />
+                  <rect x="2" y="4" width="6" height="8" fill="#FEF3C7" />
+                  <rect x="2" y="4" width="6" height="1" fill="#78350F" />
+                  <rect x="8" y="6" width="2" height="4" fill="#D97706" />
+                  <rect x="2" y="12" width="6" height="1" fill="#92400E" />
+                </svg>
+              ` : b.id === "b2" ? `
+                <!-- 산더미처럼 쌓인 서류 더미 -->
+                <svg viewBox="0 0 18 16" class="w-4.5 h-4 sm:w-5.5 sm:h-5 -mt-2.5 overflow-visible drop-shadow-sm" shape-rendering="crispEdges" title="산더미 서류">
+                  <rect x="2" y="12" width="14" height="2" fill="#FFFFFF" />
+                  <rect x="2" y="14" width="14" height="1" fill="#94A3B8" />
+                  <rect x="3" y="9" width="13" height="2" fill="#F8FAFC" />
+                  <rect x="3" y="11" width="13" height="1" fill="#CBD5E1" />
+                  <rect x="1" y="6" width="14" height="2" fill="#FFFFFF" />
+                  <rect x="1" y="8" width="14" height="1" fill="#94A3B8" />
+                  <rect x="4" y="3" width="12" height="2" fill="#FEF9C3" />
+                  <rect x="4" y="5" width="12" height="1" fill="#EAB308" />
+                  <rect x="6" y="1" width="9" height="2" fill="#FFFFFF" />
+                </svg>
+                <!-- 데스크톱 컴퓨터 모니터 -->
+                <svg viewBox="0 0 18 16" class="w-4.5 h-4 sm:w-6 sm:h-5 -mt-2 overflow-visible drop-shadow-sm" shape-rendering="crispEdges" title="데스크톱 모니터">
+                  <rect x="2" y="1" width="14" height="10" fill="#1E293B" />
+                  <rect x="3" y="2" width="12" height="7" fill="#38BDF8" />
+                  <rect x="4" y="5" width="2" height="3" fill="#0284C7" />
+                  <rect x="7" y="3" width="2" height="5" fill="#EF4444" />
+                  <rect x="10" y="4" width="2" height="4" fill="#10B981" />
+                  <rect x="8" y="11" width="2" height="2" fill="#475569" />
+                  <rect x="6" y="13" width="6" height="1" fill="#334155" />
+                  <rect x="4" y="15" width="10" height="1" fill="#64748B" />
+                </svg>
+                <!-- 서류 더미 옆 두루마리 휴지 -->
+                <svg viewBox="0 0 16 14" class="w-4 h-3.5 sm:w-5 sm:h-4.5 -mt-2 overflow-visible drop-shadow-sm" shape-rendering="crispEdges" title="장웅 팀장의 두루마리 휴지">
+                  <rect x="2" y="3" width="9" height="8" fill="#FFFFFF" />
+                  <rect x="2" y="2" width="9" height="1" fill="#94A3B8" />
+                  <rect x="2" y="11" width="9" height="1" fill="#64748B" />
+                  <rect x="1" y="3" width="1" height="8" fill="#CBD5E1" />
+                  <rect x="5" y="5" width="3" height="4" fill="#78350F" />
+                  <rect x="11" y="9" width="4" height="2" fill="#F8FAFC" />
+                  <rect x="11" y="11" width="4" height="1" fill="#94A3B8" />
+                </svg>
+              ` : `
+                <svg viewBox="0 0 14 16" class="w-3.5 h-4 sm:w-4 sm:h-4.5 -mt-2 overflow-visible" shape-rendering="crispEdges" title="황금 복고양이">
+                  <rect x="3" y="2" width="2" height="2" fill="#F59E0B" />
+                  <rect x="9" y="2" width="2" height="2" fill="#F59E0B" />
+                  <rect x="3" y="4" width="8" height="5" fill="#FBBF24" />
+                  <rect x="5" y="6" width="1" height="1" fill="#0F172A" />
+                  <rect x="8" y="6" width="1" height="1" fill="#0F172A" />
+                  <rect x="3" y="9" width="8" height="1" fill="#DC2626" />
+                  <rect x="6" y="9" width="2" height="2" fill="#FEF08A" />
+                  <rect x="2" y="10" width="10" height="5" fill="#FBBF24" />
+                  <rect x="11" y="5" width="2" height="4" fill="#F59E0B" />
+                </svg>
+                <!-- 데스크톱 컴퓨터 모니터 -->
+                <svg viewBox="0 0 18 16" class="w-4.5 h-4 sm:w-6 sm:h-5 -mt-2 overflow-visible drop-shadow-sm" shape-rendering="crispEdges" title="데스크톱 모니터">
+                  <rect x="2" y="1" width="14" height="10" fill="#1E293B" />
+                  <rect x="3" y="2" width="12" height="7" fill="#38BDF8" />
+                  <rect x="4" y="4" width="3" height="4" fill="#10B981" />
+                  <rect x="8" y="3" width="3" height="5" fill="#0284C7" />
+                  <rect x="12" y="5" width="2" height="3" fill="#FACC15" />
+                  <rect x="8" y="11" width="2" height="2" fill="#475569" />
+                  <rect x="6" y="13" width="6" height="1" fill="#334155" />
+                  <rect x="4" y="15" width="10" height="1" fill="#64748B" />
+                </svg>
+                <svg viewBox="0 0 18 16" class="w-4.5 h-4 sm:w-6 sm:h-5 -mt-2 overflow-visible drop-shadow-sm" shape-rendering="crispEdges" title="포근한 초록 체크무늬 담요">
+                  <rect x="2" y="2" width="14" height="11" fill="#15803D" />
+                  <rect x="2" y="2" width="14" height="1" fill="#14532D" />
+                  <rect x="2" y="13" width="14" height="1" fill="#14532D" />
+                  <rect x="4" y="3" width="2" height="10" fill="#4ADE80" />
+                  <rect x="9" y="3" width="2" height="10" fill="#4ADE80" />
+                  <rect x="13" y="3" width="2" height="10" fill="#4ADE80" />
+                  <rect x="2" y="5" width="14" height="2" fill="#BBF7D0" />
+                  <rect x="2" y="9" width="14" height="2" fill="#BBF7D0" />
+                  <rect x="3" y="14" width="1" height="2" fill="#166534" />
+                  <rect x="6" y="14" width="1" height="2" fill="#166534" />
+                  <rect x="9" y="14" width="1" height="2" fill="#166534" />
+                  <rect x="12" y="14" width="1" height="2" fill="#166534" />
+                  <rect x="15" y="14" width="1" height="2" fill="#166534" />
+                </svg>
+              `}
             </div>
 
-            <div class="absolute bottom-2 left-3 w-14 h-4 bg-amber-100 border border-amber-700/40 rounded-[2px] flex items-center justify-center">
-              <span class="w-6 h-2 bg-slate-800 rounded-[1px]"></span>
+            ${b.id === "b1" ? `
+            <!-- 연우 부스 왼쪽 아래 보조탁자 + 커피 머그잔 3 + 바나나우유 + 볼펜 -->
+            <div class="hidden sm:flex absolute bottom-2 left-3 w-16 h-4 bg-amber-100 border border-amber-700/40 rounded-[2px] items-center justify-around px-1">
+              <svg viewBox="0 0 12 14" class="w-3.5 h-4 -mt-3 overflow-visible" shape-rendering="crispEdges" title="식어가는 커피 3">
+                <rect x="3" y="1" width="1" height="2" fill="#94A3B8" />
+                <rect x="2" y="4" width="6" height="8" fill="#FFFFFF" />
+                <rect x="2" y="4" width="6" height="1" fill="#451A03" />
+                <rect x="8" y="6" width="2" height="4" fill="#CBD5E1" />
+                <rect x="2" y="12" width="6" height="1" fill="#64748B" />
+              </svg>
+              <!-- 뚱바(바나나우유) -->
+              <svg viewBox="0 0 10 14" class="w-2.5 h-3.5 -mt-2.5 overflow-visible" shape-rendering="crispEdges" title="달달한 바나나우유">
+                <rect x="5" y="0" width="1" height="3" fill="#16A34A" />
+                <rect x="3" y="3" width="4" height="1" fill="#16A34A" />
+                <rect x="2" y="4" width="6" height="8" fill="#FDE047" />
+                <rect x="2" y="7" width="6" height="2" fill="#FACC15" />
+                <rect x="3" y="12" width="4" height="1" fill="#EAB308" />
+              </svg>
+              <!-- 볼펜 -->
+              <svg viewBox="0 0 10 10" class="w-2.5 h-2.5 -mt-1.5 overflow-visible" shape-rendering="crispEdges" title="볼펜">
+                <rect x="2" y="7" width="1" height="1" fill="#1E293B" />
+                <rect x="3" y="6" width="2" height="1" fill="#2563EB" />
+                <rect x="5" y="4" width="2" height="2" fill="#2563EB" />
+                <rect x="7" y="2" width="2" height="2" fill="#94A3B8" />
+              </svg>
             </div>
-            <div class="absolute bottom-2 right-3 w-14 h-4 bg-amber-100 border border-amber-700/40 rounded-[2px] flex items-center justify-center">
-              <span class="w-6 h-2 bg-slate-800 rounded-[1px]"></span>
+            ` : b.id === "b2" ? `
+            <!-- 장웅 부스 왼쪽 구석: 조그만 화장실 문 (WC) -->
+            <div class="absolute bottom-1.5 left-1.5 sm:left-2.5 flex items-end z-10">
+              <svg viewBox="0 0 16 26" class="w-3.5 h-6 sm:w-4.5 sm:h-7.5 overflow-visible drop-shadow-sm" shape-rendering="crispEdges" title="장웅 팀장 전용 화장실 문 (WC)">
+                <rect x="2" y="5" width="12" height="20" fill="#475569" />
+                <rect x="3" y="6" width="10" height="19" fill="#E2E8F0" />
+                <rect x="4" y="7" width="8" height="7" fill="#CBD5E1" />
+                <rect x="4" y="16" width="8" height="7" fill="#CBD5E1" />
+                <rect x="10" y="14" width="2" height="1" fill="#F59E0B" />
+                <rect x="4" y="0" width="8" height="4" fill="#1D4ED8" />
+                <rect x="5" y="1" width="2" height="2" fill="#FFFFFF" />
+                <rect x="9" y="1" width="2" height="2" fill="#FFFFFF" />
+              </svg>
             </div>
+            <!-- 장웅 부스 오른쪽 위: 연한 회색 톤 미니 헬스존(운동 매트 + 아령) -->
+            <div class="absolute top-8 sm:top-10 right-1.5 sm:right-2.5 px-1.5 py-1 rounded bg-slate-100/90 border border-slate-300 flex flex-col items-center z-10" title="장웅 팀장의 미니 헬스존">
+              <span class="hidden sm:block text-[7px] font-black text-slate-600 tracking-tighter leading-none mb-0.5">GYM</span>
+              <svg viewBox="0 0 26 14" class="w-4 h-2.5 sm:w-5.5 sm:h-3 overflow-visible" shape-rendering="crispEdges">
+                <rect x="1" y="3" width="3" height="8" fill="#475569" />
+                <rect x="4" y="1" width="4" height="12" fill="#334155" />
+                <rect x="8" y="6" width="10" height="2" fill="#94A3B8" />
+                <rect x="18" y="1" width="4" height="12" fill="#334155" />
+                <rect x="22" y="3" width="3" height="8" fill="#475569" />
+              </svg>
+            </div>
+            ` : `
+            <!-- 인범 부스 왼쪽 아래 보조탁자 + 서류 + 볼펜 + 포스트잇 -->
+            <div class="hidden sm:flex absolute bottom-2 left-3 w-16 h-4 bg-amber-100 border border-amber-700/40 rounded-[2px] items-center justify-around px-1">
+              <svg viewBox="0 0 12 12" class="w-3 h-3 -mt-2 overflow-visible" shape-rendering="crispEdges" title="체크리스트 서류">
+                <rect x="2" y="2" width="8" height="9" fill="#FFFFFF" />
+                <rect x="2" y="11" width="8" height="1" fill="#94A3B8" />
+                <rect x="3" y="4" width="6" height="1" fill="#64748B" />
+                <rect x="3" y="6" width="5" height="1" fill="#64748B" />
+                <rect x="3" y="8" width="6" height="1" fill="#94A3B8" />
+              </svg>
+              <svg viewBox="0 0 12 10" class="w-3 h-2.5 -mt-1.5 overflow-visible" shape-rendering="crispEdges" title="포스트잇 메모">
+                <rect x="1" y="2" width="5" height="5" fill="#FEF08A" />
+                <rect x="1" y="2" width="5" height="1" fill="#EAB308" />
+                <rect x="6" y="3" width="5" height="5" fill="#FBCFE8" />
+                <rect x="6" y="3" width="5" height="1" fill="#EC4899" />
+              </svg>
+              <svg viewBox="0 0 10 10" class="w-2.5 h-2.5 -mt-1.5 overflow-visible" shape-rendering="crispEdges" title="빨간 볼펜">
+                <rect x="2" y="7" width="1" height="1" fill="#1E293B" />
+                <rect x="3" y="6" width="2" height="1" fill="#DC2626" />
+                <rect x="5" y="4" width="2" height="2" fill="#DC2626" />
+                <rect x="7" y="2" width="2" height="2" fill="#CBD5E1" />
+              </svg>
+            </div>
+            `}
+            ${b.id === "b2" ? `
+            <div class="absolute bottom-1.5 right-2 sm:right-3 flex items-end gap-1 z-10" title="장웅 팀장의 비밀 쓰레기통 (소주병!)">
+              <svg viewBox="0 0 18 22" class="w-4 h-5 sm:w-5 sm:h-6 overflow-visible" shape-rendering="crispEdges">
+                <rect x="9" y="1" width="2" height="2" fill="#E2E8F0" />
+                <rect x="9" y="3" width="2" height="3" fill="#16A34A" />
+                <rect x="8" y="6" width="4" height="6" fill="#16A34A" />
+                <rect x="9" y="8" width="2" height="3" fill="#FFFFFF" />
+                <rect x="3" y="10" width="12" height="2" fill="#64748B" />
+                <rect x="4" y="12" width="10" height="9" fill="#94A3B8" />
+                <rect x="6" y="13" width="1" height="7" fill="#475569" />
+                <rect x="9" y="13" width="1" height="7" fill="#475569" />
+                <rect x="11" y="13" width="1" height="7" fill="#475569" />
+                <rect x="4" y="20" width="10" height="1" fill="#334155" />
+              </svg>
+            </div>
+            ` : b.id === "b3" ? `
+            <div class="absolute bottom-1.5 right-2 sm:right-3 flex items-end gap-1 z-10" title="계좌 방어 119 소화기">
+              <svg viewBox="0 0 18 22" class="w-4 h-5 sm:w-5 sm:h-6 overflow-visible" shape-rendering="crispEdges">
+                <rect x="7" y="2" width="4" height="2" fill="#1E293B" />
+                <rect x="5" y="4" width="3" height="2" fill="#334155" />
+                <rect x="4" y="6" width="1" height="7" fill="#0F172A" />
+                <rect x="3" y="13" width="2" height="3" fill="#334155" />
+                <rect x="6" y="5" width="6" height="15" fill="#DC2626" />
+                <rect x="7" y="8" width="4" height="4" fill="#FEF08A" />
+                <rect x="6" y="20" width="6" height="1" fill="#7F1D1D" />
+              </svg>
+            </div>
+            ` : ""}
 
             <div class="absolute inset-0 pointer-events-none">${membersHtml}</div>
           </div>
@@ -1158,7 +1589,7 @@
         const v = verdicts[b.verdictKey];
         const el = document.getElementById(`booth-badge-${b.id}`);
         if (el) {
-          el.className = `px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border flex items-center gap-1 whitespace-nowrap ${verdictBadgeCls(v)}`;
+          el.className = `self-start sm:self-auto px-1.5 sm:px-2.5 py-0.5 rounded-full text-[9px] sm:text-[11px] font-extrabold border inline-flex items-center gap-1 whitespace-nowrap ${verdictBadgeCls(v)}`;
           el.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${verdictDotCls(v)}"></span>${v}`;
         }
       });
@@ -1210,8 +1641,8 @@
           if (bubble) {
             bubble.textContent = txt;
             bubble.className = isMeetStyle
-              ? "absolute -top-5 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded bg-[#1B3664] border border-[#1B3664] shadow text-[9px] font-extrabold text-white whitespace-nowrap"
-              : "absolute -top-5 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded bg-white/95 border border-slate-300 shadow-sm text-[9px] font-bold text-slate-800 whitespace-nowrap";
+              ? "hidden sm:inline-block absolute -top-5 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded bg-[#1B3664] border border-[#1B3664] shadow text-[9px] font-extrabold text-white whitespace-nowrap"
+              : "hidden sm:inline-block absolute -top-5 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded bg-white/95 border border-slate-300 shadow-sm text-[9px] font-bold text-slate-800 whitespace-nowrap";
           }
 
           setTimeout(() => {
@@ -1319,9 +1750,15 @@
 
     function renderMainTab() {
       const d = state.current;
-      const v = d.verdicts[state.strategy];
+      const v = { ...d.verdicts[state.strategy] };
       const isKr = d.market === "KR";
       const sp = d.supply;
+      const gap20Pct = d.wma.wma20 > 0 ? ((d.price - d.wma.wma20) / d.wma.wma20) * 100 : 0;
+      const isOverextended = state.strategy === "swing" ? gap20Pct > 6.0 : gap20Pct > 14.0;
+      if (isOverextended && v.jangung === "통과") {
+        v.jangung = "주의";
+        v.inbeom = "분할 대기";
+      }
 
       const avgStoch = ((d.stoch.short.k + d.stoch.mid.k + d.stoch.long.k) / 3).toFixed(1);
       const isWmaBull = d.wma.wma10 > d.wma.wma20 && d.wma.wma20 > d.wma.wma50;
@@ -1334,15 +1771,16 @@
             🚫 ${v.jangung === "보류" ? "진입보류 사유" : "진입금지 사유"}: ${reasonTxt}
           </div>`;
       } else if (v.jangung === "주의") {
-        const reasonTxt = d.jangungReason ||
-          `${d.chgPct > 2.5 ? `단기 급등(+${d.chgPct}%) 및 ` : ""}${d.price >= d.pivot.r2 ? `피벗 R2(${fmtMoney(d.pivot.r2)}) 돌파 · ` : ""}스토캐스틱(${avgStoch}) 구간으로 눌림목 대기 필요`;
+        const reasonTxt = isOverextended
+          ? `큰 추세는 좋으나 20WMA 대비 단기 이격 +${gap20Pct.toFixed(1)}% 과열 구간 — 바로 추격 매수 금지, 눌림목 분할 대기`
+          : (d.jangungReason || `${d.chgPct > 2.5 ? `단기 급등(+${d.chgPct}%) 및 ` : ""}${d.price >= d.pivot.r2 ? `피벗 R2(${fmtMoney(d.pivot.r2)}) 돌파 · ` : ""}스토캐스틱(${avgStoch}) 구간으로 눌림목 대기 필요`);
         jangungReasonHtml = `
           <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs font-bold leading-snug">
             ⏳ 분할대기 사유: ${reasonTxt}
           </div>`;
       } else {
         const reasonTxt = d.jangungReason ||
-          `10·20·50WMA 정배열 및 중심선(${fmtMoney(d.pivot.p)}) 안착 · 매수압력 ${sp.buyPressure}% 우세`;
+          `10·20·50WMA 정배열 · 20WMA 이격 +${gap20Pct.toFixed(1)}%(적정 안착권) · 매수압력 ${sp.buyPressure}% 우세`;
         jangungReasonHtml = `
           <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs font-bold leading-snug">
             ✅ 진입적합 사유: ${reasonTxt}
@@ -1782,7 +2220,13 @@
 
     function renderTradingTab() {
       const d = state.current;
-      const v = d.verdicts[state.strategy];
+      const v = { ...d.verdicts[state.strategy] };
+      const gap20Pct = d.wma.wma20 > 0 ? ((d.price - d.wma.wma20) / d.wma.wma20) * 100 : 0;
+      const isOverextended = state.strategy === "swing" ? gap20Pct > 6.0 : gap20Pct > 14.0;
+      if (isOverextended && v.jangung === "통과") {
+        v.jangung = "주의";
+        v.inbeom = "분할 대기";
+      }
       const ep = d.entryPlan || {};
       const e1Low = ep.entry1Low != null ? ep.entry1Low : Math.max(d.wma.wma20, d.pivot.p);
       const e1High = ep.entry1High != null ? ep.entry1High : Math.max(e1Low, Math.min(d.price, Math.max(d.pivot.r1, e1Low * 1.006)));
@@ -1795,7 +2239,7 @@
       const actionGuideBadge = v.inbeom === "진입 적합"
         ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-300">🚀 지금 분할매수 가능</span>`
         : v.inbeom === "분할 대기"
-          ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-50 text-amber-900 border border-amber-300">⏳ 눌림목 대기 (Stop-Limit 예약)</span>`
+          ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-50 text-amber-900 border border-amber-300">⏳ 눌림목 대기 (이격 과열 주의)</span>`
           : `<span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-rose-50 text-rose-800 border border-rose-300">🛑 주문 금지 (관망)</span>`;
 
       document.getElementById("inbeomBriefingCard").innerHTML = `
@@ -1823,9 +2267,28 @@
             <span class="font-mono font-black text-sm text-rose-900">S1 ${fmtMoney(cancelS1)} 이탈 시 취소</span>
           </div>
         </div>
-        <div class="p-3 rounded-xl bg-amber-50/60 border border-amber-200 text-[13px] text-slate-800 mb-3">
-          <strong class="text-amber-950">📌 권장 주문 방식 (Stop-Limit 반등 돌파):</strong>
-          지지 확인 후 <span class="font-mono font-black text-[#1B3664]">${fmtMoney(stopTrig)}</span> 상향 돌파 시 <span class="font-mono font-black text-[#1B3664]">${fmtMoney(stopCap)}</span> 이하 지정가 체결 (이탈 시 미체결 방어)
+        <div class="p-3.5 rounded-xl bg-amber-50/70 border border-amber-300 text-[13px] text-slate-800 mb-3 space-y-2">
+          <div class="flex items-center justify-between flex-wrap gap-1">
+            <span class="font-black text-amber-950">📌 해외주식 주문창 입력 가이드 (숫자 반대로 입력 주의!)</span>
+            <span class="text-[11px] font-bold text-amber-900 bg-amber-100 px-2 py-0.5 rounded">스탑 감시가 ≤ 매수 주문단가 순서</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-0.5">
+            <div class="p-2.5 rounded-lg bg-white border border-amber-200">
+              <div class="text-[11px] font-bold text-slate-500">① 주문유형 선택</div>
+              <div class="font-extrabold text-slate-900 mt-0.5">스탑지정가 매수 (Stop-Limit)</div>
+            </div>
+            <div class="p-2.5 rounded-lg bg-white border-2 border-[#1B3664]/35">
+              <div class="text-[11px] font-extrabold text-[#1B3664]">② 스탑 감시가 (조건 발동가)</div>
+              <div class="font-mono font-black text-[#1B3664] text-sm mt-0.5">${fmtMoney(stopTrig)} 이상 도달 시</div>
+            </div>
+            <div class="p-2.5 rounded-lg bg-white border-2 border-emerald-500/40">
+              <div class="text-[11px] font-extrabold text-emerald-800">③ 매수 주문단가 (지정가)</div>
+              <div class="font-mono font-black text-emerald-800 text-sm mt-0.5">${fmtMoney(stopCap)} 지정가 매수</div>
+            </div>
+          </div>
+          <p class="text-xs text-slate-700 leading-relaxed break-keep">
+            • <strong>입력 팁:</strong> 해외주식 주문창에서 먼저 <strong>스탑 감시가</strong> 칸에 <strong>${fmtMoney(stopTrig)}</strong>을 넣고, <strong>매수 주문단가</strong> 칸에 <strong>${fmtMoney(stopCap)}</strong>을 넣으세요. 주가가 ${fmtMoney(stopTrig)}에 닿으면 주문이 켜지고, ${fmtMoney(stopCap)} 이하로만 지정가 매수됩니다.
+          </p>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-[13px]">
           <div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><span class="text-xs font-bold text-slate-500 block mb-1">COT 기관 수급</span><span class="text-slate-800">${d.riskNote.cot}</span></div>
@@ -1899,7 +2362,7 @@
     }
 
     // =========================================================================
-    // 9. 종목발굴룸 스크리너
+    // 9. 종목발굴룸 스크리너 (복합 가산점 + 5대 시그널 필터)
     // =========================================================================
     function renderDiscoveryFilters() {
       const btnCls = (active) => active
@@ -1917,6 +2380,19 @@
       document.getElementById("filterVerdictGroup").innerHTML = [
         ["편입 후보", "편입 후보 (추천)"], ["PULLBACK", "눌림목 (S2~P)"], ["ALL", "전체 보기"]
       ].map(([v, l]) => `<button type="button" onclick="state.filterVerdict='${v}'; renderDiscoveryTab();" class="${btnCls(state.filterVerdict === v)}">${l}</button>`).join("");
+
+      const sigBtnCls = (active) => active
+        ? "px-2.5 py-1 rounded-lg text-xs font-extrabold bg-indigo-700 text-white cursor-pointer"
+        : "px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer";
+
+      document.getElementById("filterSignalGroup").innerHTML = [
+        ["ALL", "전체(복합랭킹)"],
+        ["VOL", "🔥 거래량폭발"],
+        ["GC", "✨ 골든크로스"],
+        ["HIGH52", "🏔️ 52주신고가"],
+        ["VCP", "🗜️ VCP스퀴즈"],
+        ["RS", "💪 RS주도주"]
+      ].map(([v, l]) => `<button type="button" onclick="state.filterSignal='${v}'; renderDiscoveryTab();" class="${sigBtnCls(state.filterSignal === v)}">${l}</button>`).join("");
     }
 
     function renderDiscoveryTab() {
@@ -1934,6 +2410,17 @@
         } else if (state.filterVerdict !== "ALL" && s.discovery.verdict !== state.filterVerdict) {
           return false;
         }
+        if (state.filterSignal !== "ALL") {
+          const sigs = s.discovery.signals || [];
+          const tagStr = s.discovery.tag || "";
+          const hasSig = sigs.includes(state.filterSignal) ||
+            (state.filterSignal === "VOL" && tagStr.includes("거래량")) ||
+            (state.filterSignal === "GC" && tagStr.includes("골든크로스")) ||
+            (state.filterSignal === "HIGH52" && tagStr.includes("52주")) ||
+            (state.filterSignal === "VCP" && tagStr.includes("VCP")) ||
+            (state.filterSignal === "RS" && tagStr.includes("RS"));
+          if (!hasSig) return false;
+        }
         if (q) {
           const hay = `${s.ticker} ${s.name} ${s.fundamental.sector} ${s.discovery.tag}`.toLowerCase();
           if (!hay.includes(q)) return false;
@@ -1945,11 +2432,18 @@
       document.getElementById("navDiscoveryCount").textContent = pickCount;
       document.getElementById("screenerCountText").textContent = `표시 ${filtered.length} / 총 ${all.length}개 종목`;
 
-      document.getElementById("screenerTableBody").innerHTML = filtered.map((s) => `
+      document.getElementById("screenerTableBody").innerHTML = filtered.map((s) => {
+        const tagPills = String(s.discovery.tag || "").split(" · ").filter(Boolean).map((t) =>
+          `<span class="inline-block px-2 py-0.5 rounded-md text-[11px] font-bold bg-indigo-50/80 text-indigo-900 border border-indigo-200/80">${t}</span>`
+        ).join(" ");
+        return `
         <tr class="hover:bg-slate-50 transition-colors">
           <td class="px-4 py-3">
-            <div class="font-extrabold text-slate-900 text-sm">${s.ticker} · ${s.name}</div>
-            <div class="text-xs text-slate-500 mt-0.5">${s.fundamental.sector} · ${s.discovery.tag}</div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-extrabold text-slate-900 text-sm">${s.ticker} · ${s.name}</span>
+              <span class="text-xs text-slate-500">${s.fundamental.sector}</span>
+            </div>
+            <div class="flex flex-wrap gap-1 mt-1.5">${tagPills}</div>
           </td>
           <td class="px-3 py-3 text-right font-mono">
             <div class="font-bold text-slate-900 text-sm">${fmtMoney(s.price, s, s.currency)}</div>
@@ -1964,7 +2458,8 @@
             <button type="button" onclick="sendToTab('${s.ticker}', 'TRADING')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 cursor-pointer">트레이딩 →</button>
           </td>
         </tr>
-      `).join("");
+      `;
+      }).join("");
     }
 
     function sendToTab(ticker, tab) {
