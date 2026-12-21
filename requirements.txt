@@ -1,0 +1,1 @@
+fastapi>=0.115.0uvicorn>=0.30.0yfinance>=0.2.50pandas>=2.2.0numpy>=1.26.0requests>=2.32.0certifi>=2024.8.30
